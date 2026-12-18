@@ -1,0 +1,23 @@
+{
+  "id": "elo_005",
+  "slug": "time-duration-parser",
+  "title": "Compact Duration Parser",
+  "elo": 441,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "for-loops",
+    "conditionals",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `parse_duration(text)` that parses a human-readable duration string into total seconds and normalized `(hours, minutes, seconds)`.\n\n### Requirements\n1. **Input format & validation**:\n   - `text` must be a non-empty `str` containing one or more whitespace-separated tokens like `\"2h 30m 15s\"`, `\"90s\"`, or `\"1H 45M\"`.\n   - Each token must end with `\"h\"`, `\"m\"`, or `\"s\"` (case-insensitive) and have a non-negative integer prefix (digits only, no signs or decimals).\n   - Each unit (`h`, `m`, `s`) may appear **at most once**. Raise `ValueError` on empty input, unknown units, duplicate units, or invalid numbers.\n2. **Conversion & normalization**:\n   - Compute `total_seconds = hours * 3600 + minutes * 60 + seconds`.\n   - Re-normalize `total_seconds` into `(norm_h, norm_m, norm_s)` where `0 <= norm_m < 60` and `0 <= norm_s < 60` (e.g., `\"90s\"` -> `(90, (0, 1, 30))`).\n3. **Return value**:\n   - Return `(total_seconds, (norm_h, norm_m, norm_s))`.\n",
+  "starter_code": "def parse_duration(text: str) -> tuple[int, tuple[int, int, int]]:\n    \"\"\"Parse a compact duration like '1h 30m' into (total_seconds, (h, m, s)).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def parse_duration(text: str) -> tuple[int, tuple[int, int, int]]:\n    if not isinstance(text, str):\n        raise ValueError(\"text must be a string\")\n\n    tokens = text.strip().split()\n    if not tokens:\n        raise ValueError(\"duration cannot be empty\")\n\n    seen_units = []\n    total_seconds = 0\n    for token in tokens:\n        if len(token) < 2:\n            raise ValueError(\"invalid token\")\n        unit = token[-1].lower()\n        num_str = token[:-1]\n        if unit not in (\"h\", \"m\", \"s\"):\n            raise ValueError(\"unknown duration unit\")\n        if unit in seen_units:\n            raise ValueError(\"duplicate unit\")\n        if not num_str.isdigit():\n            raise ValueError(\"unit value must be a non-negative integer\")\n        value = int(num_str)\n        seen_units.append(unit)\n        if unit == \"h\":\n            total_seconds += value * 3600\n        elif unit == \"m\":\n            total_seconds += value * 60\n        else:\n            total_seconds += value\n\n    norm_h = total_seconds // 3600\n    rem = total_seconds % 3600\n    norm_m = rem // 60\n    norm_s = rem % 60\n    return (total_seconds, (norm_h, norm_m, norm_s))\n",
+  "tests_py": "import pytest\nfrom solution import parse_duration\n\n\ndef test_standard_multi_unit_parsing():\n    assert parse_duration(\"2h 30m 15s\") == (9015, (2, 30, 15))\n    assert parse_duration(\"  1H   5S \") == (3605, (1, 0, 5))\n\n\ndef test_overflow_normalization():\n    assert parse_duration(\"90s\") == (90, (0, 1, 30))\n    assert parse_duration(\"1h 125m 70s\") == (11170, (3, 6, 10))\n    assert parse_duration(\"0s\") == (0, (0, 0, 0))\n\n\ndef test_rejects_duplicates_and_bad_units():\n    with pytest.raises(ValueError):\n        parse_duration(\"1h 2h\")\n    with pytest.raises(ValueError):\n        parse_duration(\"10d\")\n    with pytest.raises(ValueError):\n        parse_duration(\"-5m\")\n\n\ndef test_rejects_empty_and_malformed():\n    with pytest.raises(ValueError):\n        parse_duration(\"   \")\n    with pytest.raises(ValueError):\n        parse_duration(\"1.5h\")\n    with pytest.raises(ValueError):\n        parse_duration(\"h\")\n",
+  "hints": [
+    "Split the string on whitespace using text.strip().split() and track which units have already been seen.",
+    "Use num_str.isdigit() to ensure the numeric part contains only non-negative integer digits.",
+    "After summing total_seconds, use integer division (//) and modulo (%) to compute normalized (h, m, s)."
+  ]
+}

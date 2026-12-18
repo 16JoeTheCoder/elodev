@@ -1,0 +1,23 @@
+{
+  "id": "elo_068",
+  "slug": "rolling-window-stats",
+  "title": "Rolling Window Time-Series Stats",
+  "elo": 1077,
+  "mode": "build",
+  "estimated_minutes": 14,
+  "skills": [
+    "stdlib-statistics",
+    "stdlib-itertools",
+    "input-validation",
+    "lists"
+  ],
+  "prompt_md": "# Rolling Window Time-Series Stats\n\nCompute sliding-window summary statistics across a numeric sequence with configurable window size and stride.\n\n## Requirements\nImplement `rolling_stats(values: list[float], window_size: int, step: int = 1) -> list[dict]`:\n- Validate:\n  - `values` is a list of finite numbers (reject `bool`, `NaN`, `inf`).\n  - `window_size >= 1` and `step >= 1` (both `int`, not `bool`).\n  - Raise `ValueError` on invalid arguments.\n- If `len(values) < window_size`, return `[]`.\n- Slide a window of length `window_size` starting at index `0, step, 2*step, ...` while `start + window_size <= len(values)`.\n- For each window, compute using `statistics`:\n  - `\"start_index\"`: `int`\n  - `\"end_index\"`: `int` (inclusive end index, `start + window_size - 1`)\n  - `\"mean\"`: `float` (`statistics.mean`)\n  - `\"median\"`: `float` (`statistics.median`)\n  - `\"pstdev\"`: `float` (`statistics.pstdev`)\n  - `\"min\"`: `float`\n  - `\"max\"`: `float`\n",
+  "starter_code": "def rolling_stats(values: list[float], window_size: int, step: int = 1) -> list[dict]:\n    raise NotImplementedError\n",
+  "reference_solution": "from itertools import islice\nimport math\nimport statistics\n\n\ndef rolling_stats(values: list[float], window_size: int, step: int = 1) -> list[dict]:\n    if not isinstance(values, list):\n        raise ValueError(\"values must be a list\")\n    if isinstance(window_size, bool) or not isinstance(window_size, int) or window_size < 1:\n        raise ValueError(\"window_size must be an integer >= 1\")\n    if isinstance(step, bool) or not isinstance(step, int) or step < 1:\n        raise ValueError(\"step must be an integer >= 1\")\n\n    nums: list[float] = []\n    for v in values:\n        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):\n            raise ValueError(f\"Invalid value: {v!r}\")\n        nums.append(float(v))\n\n    if len(nums) < window_size:\n        return []\n\n    results: list[dict] = []\n    for start in range(0, len(nums) - window_size + 1, step):\n        window = list(islice(nums, start, start + window_size))\n        results.append(\n            {\n                \"start_index\": start,\n                \"end_index\": start + window_size - 1,\n                \"mean\": float(statistics.mean(window)),\n                \"median\": float(statistics.median(window)),\n                \"pstdev\": float(statistics.pstdev(window)),\n                \"min\": min(window),\n                \"max\": max(window),\n            }\n        )\n    return results\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import rolling_stats\n\n\ndef test_rolling_stats_with_step():\n    res = rolling_stats([1, 3, 5, 7, 9, 11], window_size=3, step=2)\n    assert len(res) == 2\n    assert res[0][\"start_index\"] == 0 and res[0][\"end_index\"] == 2\n    assert math.isclose(res[0][\"mean\"], 3.0)\n    assert math.isclose(res[0][\"median\"], 3.0)\n    assert math.isclose(res[0][\"pstdev\"], math.sqrt(8 / 3), rel_tol=1e-6)\n    assert res[1][\"start_index\"] == 2 and res[1][\"end_index\"] == 4\n    assert math.isclose(res[1][\"mean\"], 7.0)\n\n\ndef test_window_size_one_and_short_series():\n    res = rolling_stats([10, 20], window_size=1)\n    assert len(res) == 2\n    assert math.isclose(res[0][\"pstdev\"], 0.0)\n    assert rolling_stats([1, 2], window_size=5) == []\n\n\ndef test_validation_errors():\n    with pytest.raises(ValueError):\n        rolling_stats([1, 2, 3], window_size=0)\n    with pytest.raises(ValueError):\n        rolling_stats([1, 2, 3], window_size=2, step=0)\n    with pytest.raises(ValueError):\n        rolling_stats([1, float(\"inf\"), 3], window_size=2)\n",
+  "hints": [
+    "Iterate `start` over `range(0, len(nums) - window_size + 1, step)` so partial trailing windows are excluded.",
+    "`statistics.pstdev` safely returns `0.0` even when `window_size == 1`.",
+    "Validate every element in `values` is finite and not a `bool` before sliding the window."
+  ]
+}

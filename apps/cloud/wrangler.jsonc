@@ -1,0 +1,30 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "elodev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [{ "pattern": "elodev.josefyang.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/badge/*", "/mcp", "/admin", "/admin/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "elodev" }
+  ],
+  "r2_buckets": [{ "binding": "R2_PACKS_BUCKET", "bucket_name": "elodev-packs" }],
+  "vars": {
+    "PUBLIC_ORIGIN": "https://elodev.josefyang.com",
+    "FLY_SANDBOX_URL": "https://elodev-sandbox.fly.dev",
+    "GITHUB_REPO": "josefyang/elodev",
+    "DEV_BYPASS_ACCESS": "false"
+  },
+  "observability": { "enabled": true }
+  // Account-specific values set with `wrangler secret put` (see HANDOFF.md):
+  //   CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, SUPABASE_URL, SUPABASE_ANON_KEY,
+  //   JWT_SIGNING_SECRET, SANDBOX_SECRET, ADMIN_MCP_TOKEN, PIN_ATTEMPT_PEPPER,
+  //   CF_ACCESS_SERVICE_CLIENT_ID (optional: Access service token allowed on /mcp)
+}

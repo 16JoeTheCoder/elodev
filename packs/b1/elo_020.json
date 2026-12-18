@@ -1,0 +1,23 @@
+{
+  "id": "elo_020",
+  "slug": "phone-number-normalizer",
+  "title": "NANP Phone Number Normalizer",
+  "elo": 595,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "slicing",
+    "conditionals",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `normalize_nanp_phone(raw_phone)` that validates and normalizes a North American Numbering Plan (NANP) phone number.\n\n### Requirements\n1. **Cleaning & character validation**:\n   - `raw_phone` must be a `str`; raise `ValueError` otherwise.\n   - Strip outer whitespace. If it starts with `\"+\"`, remove that single leading `\"+\"` (any `\"+\"` elsewhere is invalid).\n   - Remove formatting separators: spaces (`\" \"`), hyphens (`\"-\"`), dots (`\".\"`), and parentheses (`\"(\"`, `\")\"`).\n   - Every remaining character must be an ASCII digit (`0`\u2013`9`); raise `ValueError` if any letters or other symbols remain.\n2. **Country code & NANP rules**:\n   - If 11 digits and the first digit is `\"1\"`, drop the leading `\"1\"` to get the 10-digit national number.\n   - Otherwise, there must be **exactly 10** digits (raise `ValueError` for any other length, or 11 digits not starting with `\"1\"`).\n   - Split into `area = digits[:3]`, `exchange = digits[3:6]`, `subscriber = digits[6:]`.\n   - Under NANP rules, neither `area[0]` nor `exchange[0]` may be `\"0\"` or `\"1\"`. Raise `ValueError` if violated.\n3. **Return value**:\n   - Return `(area, exchange, subscriber, f\"+1{digits}\")`.\n",
+  "starter_code": "def normalize_nanp_phone(raw_phone: str) -> tuple[str, str, str, str]:\n    \"\"\"Normalize a NANP phone number into (area, exchange, subscriber, e164).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def normalize_nanp_phone(raw_phone: str) -> tuple[str, str, str, str]:\n    if not isinstance(raw_phone, str):\n        raise ValueError(\"phone number must be a string\")\n\n    cleaned = raw_phone.strip()\n    if cleaned.startswith(\"+\"):\n        cleaned = cleaned[1:]\n\n    digits_list = []\n    for ch in cleaned:\n        if ch in \" -().\":\n            continue\n        if \"0\" <= ch <= \"9\":\n            digits_list.append(ch)\n        else:\n            raise ValueError(\"invalid character in phone number\")\n\n    digits = \"\".join(digits_list)\n    if len(digits) == 11:\n        if digits[0] != \"1\":\n            raise ValueError(\"11-digit NANP number must start with 1\")\n        digits = digits[1:]\n    elif len(digits) != 10:\n        raise ValueError(\"NANP number must have 10 digits\")\n\n    area = digits[:3]\n    exchange = digits[3:6]\n    subscriber = digits[6:]\n\n    if area[0] in (\"0\", \"1\") or exchange[0] in (\"0\", \"1\"):\n        raise ValueError(\"area code and exchange code cannot start with 0 or 1\")\n\n    return (area, exchange, subscriber, f\"+1{digits}\")\n",
+  "tests_py": "import pytest\nfrom solution import normalize_nanp_phone\n\n\ndef test_various_valid_formats():\n    assert normalize_nanp_phone(\"+1 (617) 495-1000\") == (\"617\", \"495\", \"1000\", \"+16174951000\")\n    assert normalize_nanp_phone(\"212.555.0199\") == (\"212\", \"555\", \"0199\", \"+12125550199\")\n    assert normalize_nanp_phone(\"1-800-555-0100\") == (\"800\", \"555\", \"0100\", \"+18005550100\")\n\n\ndef test_rejects_invalid_area_or_exchange_start():\n    with pytest.raises(ValueError):\n        normalize_nanp_phone(\"(123) 456-7890\")\n    with pytest.raises(ValueError):\n        normalize_nanp_phone(\"(234) 056-7890\")\n\n\ndef test_rejects_bad_country_code_and_length():\n    with pytest.raises(ValueError):\n        normalize_nanp_phone(\"+2 (617) 495-1000\")\n    with pytest.raises(ValueError):\n        normalize_nanp_phone(\"495-1000\")\n\n\ndef test_rejects_letters_and_embedded_plus():\n    with pytest.raises(ValueError):\n        normalize_nanp_phone(\"617-495-CALL\")\n    with pytest.raises(ValueError):\n        normalize_nanp_phone(\"617+495-1000\")\n",
+  "hints": [
+    "Strip a single leading '+' after trimming whitespace, then collect digits while skipping only ' -().'.",
+    "If you end up with 11 digits, verify digits[0] == '1' and slice digits[1:]; any length other than 10 or valid 11 raises ValueError.",
+    "Slice digits[:3], digits[3:6], digits[6:] and check that neither area[0] nor exchange[0] is '0' or '1'."
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "elo_017",
+  "slug": "slug-title-builder",
+  "title": "URL Slug Builder",
+  "elo": 564,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "slicing",
+    "for-loops",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `build_slug(title, max_len=40)` that turns an article title into a clean, bounded URL slug.\n\n### Requirements\n1. **Input validation**:\n   - `title` must be a `str`.\n   - `max_len` must be an `int` (not `bool`) with `max_len >= 5`. Raise `ValueError` otherwise.\n2. **Character normalization**:\n   - Lowercase `title`.\n   - Keep ASCII letters (`a`\u2013`z`) and digits (`0`\u2013`9`).\n   - Treat any other character (spaces, punctuation, symbols) as a separator, collapsing consecutive separators into a single `\"-\"`, and strip leading/trailing hyphens.\n   - If the resulting slug is empty, raise `ValueError`.\n3. **Smart truncation**:\n   - If `len(slug) <= max_len`, return it as-is.\n   - If `len(slug) > max_len`:\n     - Take the prefix `cut = slug[:max_len]`.\n     - If `slug[max_len] != \"-\"` and `\"-\"` appears in `cut`, trim back to the last `\"-\"` in `cut` so words are not split mid-word (e.g. `\"hello-world-python\"` with `max_len=14` -> `\"hello-world\"`).\n     - Otherwise, use `cut.rstrip(\"-\")` (handling a single very long word cleanly).\n     - Strip any trailing `\"-\"` before returning.\n",
+  "starter_code": "def build_slug(title: str, max_len: int = 40) -> str:\n    \"\"\"Convert title into a lowercase kebab-case URL slug of at most max_len chars.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def build_slug(title: str, max_len: int = 40) -> str:\n    if not isinstance(title, str):\n        raise ValueError(\"title must be a string\")\n    if type(max_len) is not int or max_len < 5:\n        raise ValueError(\"max_len must be an integer >= 5\")\n\n    chars = []\n    prev_sep = True\n    for ch in title.lower():\n        if (\"a\" <= ch <= \"z\") or (\"0\" <= ch <= \"9\"):\n            chars.append(ch)\n            prev_sep = False\n        else:\n            if not prev_sep:\n                chars.append(\"-\")\n                prev_sep = True\n\n    slug = \"\".join(chars).strip(\"-\")\n    if not slug:\n        raise ValueError(\"title contains no alphanumeric characters\")\n\n    if len(slug) <= max_len:\n        return slug\n\n    cut = slug[:max_len]\n    if slug[max_len] != \"-\" and \"-\" in cut:\n        last_dash = cut.rfind(\"-\")\n        cut = cut[:last_dash]\n\n    return cut.rstrip(\"-\")\n",
+  "tests_py": "import pytest\nfrom solution import build_slug\n\n\ndef test_basic_slug_normalization():\n    assert build_slug(\"  Hello, World! Python 3.11  \") == \"hello-world-python-3-11\"\n    assert build_slug(\"CS50P---Week 1: Conditionals?\") == \"cs50p-week-1-conditionals\"\n\n\ndef test_word_boundary_truncation():\n    assert build_slug(\"building clean python packages\", max_len=16) == \"building-clean\"\n    assert build_slug(\"alpha beta gamma\", max_len=10) == \"alpha-beta\"\n\n\ndef test_single_long_word_hard_truncation():\n    assert build_slug(\"supercalifragilistic\", max_len=8) == \"supercal\"\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        build_slug(\"!!! --- ???\")\n    with pytest.raises(ValueError):\n        build_slug(\"valid title\", max_len=4)\n    with pytest.raises(ValueError):\n        build_slug(123, max_len=10)\n",
+  "hints": [
+    "Use a prev_sep boolean while iterating over title.lower() to emit at most one '-' between alphanumeric runs.",
+    "When len(slug) > max_len, check whether slug[max_len] == '-' (already on a clean boundary) before trimming back to cut.rfind('-').",
+    "Always rstrip('-') on the truncated result and raise ValueError if the normalized slug is empty."
+  ]
+}

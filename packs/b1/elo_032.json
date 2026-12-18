@@ -1,0 +1,23 @@
+{
+  "id": "elo_032",
+  "slug": "inventory-restock-planner",
+  "title": "Inventory Restock Planner",
+  "elo": 718,
+  "mode": "build",
+  "estimated_minutes": 10,
+  "skills": [
+    "lists",
+    "tuples",
+    "for-loops",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `plan_restock(items)` that determines which warehouse SKUs need reordering, how many units to order, and sorts the purchase plan by urgency.\n\n### Requirements\n1. **Input validation**:\n   - `items` must be a `list` of 4-tuples `(sku, stock, reorder_point, target_stock)` (may be empty).\n   - For every entry:\n     - `sku` must be a non-empty string (strip whitespace; reject blank strings).\n     - `stock`, `reorder_point`, and `target_stock` must be non-negative `int`s (none `bool`), and `target_stock >= reorder_point`.\n     - Raise `ValueError` if any entry is malformed or violates these constraints.\n2. **Reorder logic**:\n   - An item needs restocking if `stock <= reorder_point` **and** `target_stock > stock`.\n   - Its order quantity is `order_qty = target_stock - stock`.\n3. **Sorting & return value**:\n   - Sort the resulting list of `(cleaned_sku, order_qty)` tuples by **descending `order_qty`**, breaking ties by **ascending `cleaned_sku`** (case-sensitive).\n   - Compute `total_units = sum(qty for _, qty in orders)`.\n   - Return `(orders, total_units)`.\n",
+  "starter_code": "def plan_restock(items: list[tuple[str, int, int, int]]) -> tuple[list[tuple[str, int]], int]:\n    \"\"\"Return (sorted_restock_orders, total_units_to_order).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def plan_restock(items: list[tuple[str, int, int, int]]) -> tuple[list[tuple[str, int]], int]:\n    if not isinstance(items, list):\n        raise ValueError(\"items must be a list\")\n\n    orders = []\n    total_units = 0\n\n    for entry in items:\n        if not isinstance(entry, tuple) or len(entry) != 4:\n            raise ValueError(\"each item must be a 4-tuple\")\n        sku, stock, reorder_point, target_stock = entry\n        if not isinstance(sku, str) or not sku.strip():\n            raise ValueError(\"sku must be a non-empty string\")\n        for num in (stock, reorder_point, target_stock):\n            if type(num) is not int or num < 0:\n                raise ValueError(\"stock values must be non-negative ints\")\n        if target_stock < reorder_point:\n            raise ValueError(\"target_stock must be >= reorder_point\")\n\n        clean_sku = sku.strip()\n        if stock <= reorder_point and target_stock > stock:\n            qty = target_stock - stock\n            orders.append((clean_sku, qty))\n            total_units += qty\n\n    orders.sort(key=lambda pair: (-pair[1], pair[0]))\n    return (orders, total_units)\n",
+  "tests_py": "import pytest\nfrom solution import plan_restock\n\n\ndef test_filters_and_sorts_by_qty_desc_then_sku_asc():\n    inventory = [\n        (\"SKU-B\", 5, 10, 25),\n        (\"SKU-A\", 10, 10, 30),\n        (\"SKU-C\", 15, 10, 30),\n        (\"SKU-D\", 2, 5, 12),\n    ]\n    orders, total = plan_restock(inventory)\n    assert orders == [(\"SKU-A\", 20), (\"SKU-B\", 20), (\"SKU-D\", 10)]\n    assert total == 50\n\n\ndef test_empty_and_zero_order_edge_cases():\n    assert plan_restock([]) == ([], 0)\n    assert plan_restock([(\"SKU-Z\", 10, 10, 10)]) == ([], 0)\n\n\ndef test_strips_sku_whitespace():\n    orders, total = plan_restock([(\"  BOLT-9  \", 0, 5, 20)])\n    assert orders == [(\"BOLT-9\", 20)]\n    assert total == 20\n\n\ndef test_invalid_entries_raise():\n    with pytest.raises(ValueError):\n        plan_restock([(\"\", 5, 10, 20)])\n    with pytest.raises(ValueError):\n        plan_restock([(\"SKU-1\", 5, 20, 10)])\n    with pytest.raises(ValueError):\n        plan_restock([(\"SKU-1\", -1, 5, 10)])\n",
+  "hints": [
+    "Validate every tuple in items first\u2014even items that don't end up needing a restock\u2014so corrupt rows are caught.",
+    "Remember the edge case where stock == reorder_point == target_stock: target_stock - stock is 0, so it should not be added to orders.",
+    "Sort with key=lambda pair: (-pair[1], pair[0]) for descending quantity and ascending SKU."
+  ]
+}

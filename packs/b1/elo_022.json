@@ -1,0 +1,23 @@
+{
+  "id": "elo_022",
+  "slug": "run-length-codec",
+  "title": "Run-Length String Encoder",
+  "elo": 615,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "for-loops",
+    "string-methods",
+    "lists",
+    "tuples"
+  ],
+  "prompt_md": "Write a function `encode_rle(text)` that performs run-length encoding on an alphabetic string and reports compression metrics.\n\n### Requirements\n1. **Input validation**:\n   - `text` must be a non-empty `str` containing **only** ASCII letters (`A`\u2013`Z`, `a`\u2013`z`). Raise `ValueError` for empty strings, digits, spaces, punctuation, or non-strings.\n   - Encoding is **case-sensitive** (`\"AAaa\"` has two distinct runs: `('A', 2)` and `('a', 2)`).\n2. **Run-length encoding**:\n   - Group consecutive identical characters into a list of `(char, count)` tuples.\n   - Build the compact encoded string by concatenating `f\"{char}{count}\"` for each run (e.g. `\"aaabbc\"` -> `\"a3b2c1\"`).\n3. **Compression ratio & return value**:\n   - Compute `ratio = len(encoded_str) / len(text)` rounded to 3 decimal places.\n   - Return `(runs, encoded_str, ratio)`.\n",
+  "starter_code": "def encode_rle(text: str) -> tuple[list[tuple[str, int]], str, float]:\n    \"\"\"Run-length encode an ASCII alphabetic string.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def encode_rle(text: str) -> tuple[list[tuple[str, int]], str, float]:\n    if not isinstance(text, str) or not text:\n        raise ValueError(\"text must be a non-empty string\")\n\n    for ch in text:\n        if not ((\"a\" <= ch <= \"z\") or (\"A\" <= ch <= \"Z\")):\n            raise ValueError(\"text must contain only ASCII letters\")\n\n    runs = []\n    current_char = text[0]\n    current_count = 1\n\n    for ch in text[1:]:\n        if ch == current_char:\n            current_count += 1\n        else:\n            runs.append((current_char, current_count))\n            current_char = ch\n            current_count = 1\n    runs.append((current_char, current_count))\n\n    encoded = \"\".join(f\"{ch}{cnt}\" for ch, cnt in runs)\n    ratio = round(len(encoded) / len(text), 3)\n    return (runs, encoded, ratio)\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import encode_rle\n\n\ndef test_encodes_repeated_runs():\n    runs, encoded, ratio = encode_rle(\"aaabbc\")\n    assert runs == [(\"a\", 3), (\"b\", 2), (\"c\", 1)]\n    assert encoded == \"a3b2c1\"\n    assert math.isclose(ratio, 1.0, abs_tol=1e-9)\n\n\ndef test_case_sensitivity_and_compression():\n    runs, encoded, ratio = encode_rle(\"AAAAAAaaaa\")\n    assert runs == [(\"A\", 6), (\"a\", 4)]\n    assert encoded == \"A6a4\"\n    assert math.isclose(ratio, 0.4, abs_tol=1e-9)\n\n\ndef test_single_character_string():\n    runs, encoded, ratio = encode_rle(\"z\")\n    assert runs == [(\"z\", 1)]\n    assert encoded == \"z1\"\n    assert math.isclose(ratio, 2.0, abs_tol=1e-9)\n\n\ndef test_rejects_empty_and_non_alpha():\n    with pytest.raises(ValueError):\n        encode_rle(\"\")\n    with pytest.raises(ValueError):\n        encode_rle(\"aaa111\")\n    with pytest.raises(ValueError):\n        encode_rle(\"aa bb\")\n",
+  "hints": [
+    "Validate that every character is an ASCII letter ('a' <= ch <= 'z' or 'A' <= ch <= 'Z') before encoding.",
+    "Track current_char and current_count starting from text[0], and don't forget to append the final run after the loop ends.",
+    "Build the encoded string with ''.join(f'{ch}{cnt}' for ch, cnt in runs) and divide its length by len(text)."
+  ]
+}

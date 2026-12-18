@@ -1,0 +1,23 @@
+{
+  "id": "elo_024",
+  "slug": "vending-change-maker",
+  "title": "Bounded Coin Change Dispenser",
+  "elo": 636,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "arithmetic-math",
+    "for-loops",
+    "lists",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `dispense_change(price_cents, paid_cents, available_coins=None)` that computes greedy US coin change `(quarters, dimes, nickels, pennies)` subject to optional machine coin inventory.\n\n### Requirements\n1. **Input validation**:\n   - `price_cents` and `paid_cents` must be `int` (not `bool`), with `price_cents >= 0` and `paid_cents >= price_cents`.\n   - If `available_coins` is provided (not `None`), it must be a list or tuple of 4 non-negative integers `[q, d, n, p]` (none `bool`). Raise `ValueError` otherwise.\n2. **Greedy dispensing with inventory limits**:\n   - Let `change = paid_cents - price_cents`.\n   - Process denominations in descending order: `(25, 10, 5, 1)`.\n   - For each denomination, take as many coins as fit (`change // denom`), capped by `available_coins[i]` if inventory is provided.\n   - Subtract the dispensed value from `change`.\n3. **Exactness check & return value**:\n   - If any `change > 0` remains after checking pennies, raise `ValueError` (machine cannot make exact change).\n   - Return `(quarters, dimes, nickels, pennies)` as a 4-tuple of ints. Do not mutate `available_coins`.\n",
+  "starter_code": "def dispense_change(\n    price_cents: int,\n    paid_cents: int,\n    available_coins: list[int] | tuple[int, int, int, int] | None = None,\n) -> tuple[int, int, int, int]:\n    \"\"\"Return (quarters, dimes, nickels, pennies) for exact change.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def dispense_change(\n    price_cents: int,\n    paid_cents: int,\n    available_coins: list[int] | tuple[int, int, int, int] | None = None,\n) -> tuple[int, int, int, int]:\n    if type(price_cents) is not int or price_cents < 0:\n        raise ValueError(\"price_cents must be an int >= 0\")\n    if type(paid_cents) is not int or paid_cents < price_cents:\n        raise ValueError(\"paid_cents must be an int >= price_cents\")\n\n    limits = None\n    if available_coins is not None:\n        if not isinstance(available_coins, (list, tuple)) or len(available_coins) != 4:\n            raise ValueError(\"available_coins must be a 4-element list or tuple\")\n        limits = []\n        for count in available_coins:\n            if type(count) is not int or count < 0:\n                raise ValueError(\"coin counts must be non-negative ints\")\n            limits.append(count)\n\n    remaining = paid_cents - price_cents\n    denoms = (25, 10, 5, 1)\n    dispensed = []\n\n    for idx, denom in enumerate(denoms):\n        needed = remaining // denom\n        if limits is not None:\n            take = min(needed, limits[idx])\n        else:\n            take = needed\n        dispensed.append(take)\n        remaining -= take * denom\n\n    if remaining != 0:\n        raise ValueError(\"insufficient coins to make exact change\")\n\n    return (dispensed[0], dispensed[1], dispensed[2], dispensed[3])\n",
+  "tests_py": "import pytest\nfrom solution import dispense_change\n\n\ndef test_unlimited_inventory_change():\n    assert dispense_change(63, 100) == (1, 1, 0, 2)\n    assert dispense_change(50, 50) == (0, 0, 0, 0)\n\n\ndef test_limited_inventory_fallback_and_non_mutation():\n    drawer = [1, 10, 10, 10]\n    assert dispense_change(35, 100, available_coins=drawer) == (1, 4, 0, 0)\n    assert drawer == [1, 10, 10, 10]\n\n\ndef test_insufficient_inventory_raises():\n    with pytest.raises(ValueError):\n        dispense_change(50, 100, available_coins=[1, 1, 1, 5])\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        dispense_change(100, 50)\n    with pytest.raises(ValueError):\n        dispense_change(-10, 50)\n    with pytest.raises(ValueError):\n        dispense_change(10, 20, available_coins=[1, 2, 3])\n",
+  "hints": [
+    "Compute remaining = paid_cents - price_cents and loop through (25, 10, 5, 1).",
+    "When available_coins is provided, cap needed = remaining // denom with min(needed, available_coins[idx]).",
+    "After the loop finishes, check if remaining != 0 and raise ValueError when exact change cannot be made."
+  ]
+}

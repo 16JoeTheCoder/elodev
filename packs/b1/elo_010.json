@@ -1,0 +1,23 @@
+{
+  "id": "elo_010",
+  "slug": "grade-curve-evaluator",
+  "title": "Exam Score & Curve Evaluator",
+  "elo": 492,
+  "mode": "build",
+  "estimated_minutes": 7,
+  "skills": [
+    "arithmetic-math",
+    "conditionals",
+    "boolean-logic",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `evaluate_exam(raw_score, attendance_pct, curve_bonus=0.0)` that computes a student's adjusted exam score, letter grade, and pass status.\n\n### Requirements\n1. **Input validation**:\n   - `raw_score`: number (`int`/`float`, not `bool`) in `[0, 100]`.\n   - `attendance_pct`: number (`int`/`float`, not `bool`) in `[0, 100]`.\n   - `curve_bonus`: number (`int`/`float`, not `bool`) in `[0, 15]`.\n   - Raise `ValueError` if any argument is invalid or out of range.\n2. **Score adjustment**:\n   - First add `curve_bonus` to `raw_score`, capping the result at `100.0`.\n   - Then, if `attendance_pct < 75`, apply a 10-point attendance penalty (flooring the final score at `0.0`).\n3. **Grading scale & return value**:\n   - `>= 90`: `\"A\"`, `>= 80`: `\"B\"`, `>= 70`: `\"C\"`, `>= 60`: `\"D\"`, `< 60`: `\"F\"`.\n   - `passed` is `True` if the letter grade is not `\"F\"` **and** `attendance_pct >= 50`; otherwise `False`.\n   - Return `(round(final_score, 2), letter, passed)`.\n",
+  "starter_code": "def evaluate_exam(raw_score: float, attendance_pct: float, curve_bonus: float = 0.0) -> tuple[float, str, bool]:\n    \"\"\"Return (final_score, letter_grade, passed) after curve and attendance rules.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def evaluate_exam(raw_score: float, attendance_pct: float, curve_bonus: float = 0.0) -> tuple[float, str, bool]:\n    for val in (raw_score, attendance_pct, curve_bonus):\n        if isinstance(val, bool) or not isinstance(val, (int, float)):\n            raise ValueError(\"inputs must be numeric\")\n    if not (0 <= raw_score <= 100):\n        raise ValueError(\"raw_score must be in [0, 100]\")\n    if not (0 <= attendance_pct <= 100):\n        raise ValueError(\"attendance_pct must be in [0, 100]\")\n    if not (0 <= curve_bonus <= 15):\n        raise ValueError(\"curve_bonus must be in [0, 15]\")\n\n    curved = min(100.0, float(raw_score) + float(curve_bonus))\n    if attendance_pct < 75:\n        final_score = max(0.0, curved - 10.0)\n    else:\n        final_score = curved\n\n    if final_score >= 90:\n        letter = \"A\"\n    elif final_score >= 80:\n        letter = \"B\"\n    elif final_score >= 70:\n        letter = \"C\"\n    elif final_score >= 60:\n        letter = \"D\"\n    else:\n        letter = \"F\"\n\n    passed = (letter != \"F\") and (attendance_pct >= 50)\n    return (round(final_score, 2), letter, passed)\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import evaluate_exam\n\n\ndef test_curve_caps_at_100_before_penalty():\n    score, letter, passed = evaluate_exam(95, 70, curve_bonus=10)\n    assert math.isclose(score, 90.0, abs_tol=1e-9)\n    assert letter == \"A\"\n    assert passed is True\n\n\ndef test_low_attendance_fails_even_with_passing_score():\n    score, letter, passed = evaluate_exam(85, 45, curve_bonus=5)\n    assert math.isclose(score, 80.0, abs_tol=1e-9)\n    assert letter == \"B\"\n    assert passed is False\n\n\ndef test_score_floors_at_zero():\n    score, letter, passed = evaluate_exam(5, 60, curve_bonus=0)\n    assert math.isclose(score, 0.0, abs_tol=1e-9)\n    assert letter == \"F\"\n    assert passed is False\n\n\ndef test_invalid_ranges_raise():\n    with pytest.raises(ValueError):\n        evaluate_exam(101, 90)\n    with pytest.raises(ValueError):\n        evaluate_exam(80, -5)\n    with pytest.raises(ValueError):\n        evaluate_exam(80, 90, curve_bonus=20)\n\n\ndef test_no_penalty_at_75_and_c_d_grades():\n    score_c, letter_c, passed_c = evaluate_exam(72, 75, curve_bonus=0)\n    assert math.isclose(score_c, 72.0, abs_tol=1e-9)\n    assert letter_c == \"C\"\n    assert passed_c is True\n\n    score_d, letter_d, passed_d = evaluate_exam(70, 50, curve_bonus=0)\n    assert math.isclose(score_d, 60.0, abs_tol=1e-9)\n    assert letter_d == \"D\"\n    assert passed_d is True\n",
+  "hints": [
+    "Cap raw_score + curve_bonus at 100.0 first, then subtract 10.0 if attendance_pct < 75 (clamping at 0.0).",
+    "A student with attendance_pct < 50 fails (passed=False) even if their numeric score is >= 60.",
+    "Validate that none of the numeric arguments is a bool and all fall within their inclusive bounds."
+  ]
+}

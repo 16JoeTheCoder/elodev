@@ -1,0 +1,23 @@
+{
+  "id": "elo_065",
+  "slug": "seeded-tournament-bracket",
+  "title": "Deterministic Tournament Bracket Seeder",
+  "elo": 1046,
+  "mode": "build",
+  "estimated_minutes": 14,
+  "skills": [
+    "stdlib-random",
+    "lists",
+    "input-validation",
+    "tuples"
+  ],
+  "prompt_md": "# Deterministic Tournament Bracket Seeder\n\nGenerate reproducible first-round tournament brackets using a local `random.Random(seed)` instance without mutating Python's global RNG state.\n\n## Requirements\nImplement `generate_bracket(teams: list[str], seed: int) -> dict`:\n- Validate `teams` has at least 2 unique non-empty strings (strip whitespace; reject duplicates or blank names with `ValueError`) and `seed` is an `int` (not `bool`).\n- Do NOT mutate the caller's `teams` list and do NOT call global `random.seed`/`random.shuffle`; use `rng = random.Random(seed)`.\n- Shuffle a sorted copy of the cleaned team names using `rng.shuffle(...)` so the output depends only on the team set and `seed`, not on input order.\n- Find the smallest power of 2 `bracket_size >= len(teams)`.\n- `bye_count = bracket_size - len(teams)`.\n- The first `bye_count` teams in the shuffled order receive first-round byes (`\"byes\"` list).\n- Pair the remaining teams sequentially `(t[0], t[1]), (t[2], t[3]), ...` into `\"matches\"`.\n- Return `{\"bracket_size\": bracket_size, \"byes\": byes, \"matches\": matches}`.\n",
+  "starter_code": "def generate_bracket(teams: list[str], seed: int) -> dict:\n    raise NotImplementedError\n",
+  "reference_solution": "import random\n\n\ndef generate_bracket(teams: list[str], seed: int) -> dict:\n    if not isinstance(teams, list) or len(teams) < 2:\n        raise ValueError(\"teams must be a list of at least 2 team names\")\n    if isinstance(seed, bool) or not isinstance(seed, int):\n        raise ValueError(\"seed must be an integer\")\n\n    cleaned: list[str] = []\n    seen: set[str] = set()\n    for t in teams:\n        if not isinstance(t, str) or not t.strip():\n            raise ValueError(\"Each team name must be a non-empty string\")\n        name = t.strip()\n        if name in seen:\n            raise ValueError(f\"Duplicate team: {name}\")\n        seen.add(name)\n        cleaned.append(name)\n\n    ordered = sorted(cleaned)\n    rng = random.Random(seed)\n    rng.shuffle(ordered)\n\n    bracket_size = 1\n    while bracket_size < len(ordered):\n        bracket_size *= 2\n\n    bye_count = bracket_size - len(ordered)\n    byes = ordered[:bye_count]\n    playing = ordered[bye_count:]\n    matches = [(playing[i], playing[i + 1]) for i in range(0, len(playing), 2)]\n\n    return {\n        \"bracket_size\": bracket_size,\n        \"byes\": byes,\n        \"matches\": matches,\n    }\n",
+  "tests_py": "import random\nimport pytest\nfrom solution import generate_bracket\n\n\ndef test_deterministic_and_input_order_independent():\n    t1 = [\"Eagles\", \"Bears\", \"Lions\", \"Wolves\", \"Hawks\"]\n    t2 = list(reversed(t1))\n    b1 = generate_bracket(t1, seed=42)\n    b2 = generate_bracket(t2, seed=42)\n    assert b1 == b2\n    assert b1[\"bracket_size\"] == 8\n    assert len(b1[\"byes\"]) == 3\n    assert len(b1[\"matches\"]) == 1\n    all_assigned = set(b1[\"byes\"]) | {team for m in b1[\"matches\"] for team in m}\n    assert all_assigned == set(t1)\n\n\ndef test_power_of_two_has_no_byes():\n    res = generate_bracket([\"A\", \"B\", \"C\", \"D\"], seed=7)\n    assert res[\"bracket_size\"] == 4\n    assert res[\"byes\"] == []\n    assert len(res[\"matches\"]) == 2\n\n\ndef test_does_not_mutate_global_rng_or_input():\n    teams = [\"Z\", \"A\", \"M\"]\n    random.seed(12345)\n    expected_next = random.random()\n\n    random.seed(12345)\n    generate_bracket(teams, seed=99)\n    actual_next = random.random()\n    assert actual_next == expected_next\n    assert teams == [\"Z\", \"A\", \"M\"]\n\n\ndef test_validation_errors():\n    with pytest.raises(ValueError):\n        generate_bracket([\"OnlyOne\"], seed=1)\n    with pytest.raises(ValueError):\n        generate_bracket([\"A\", \" A \"], seed=1)\n    with pytest.raises(ValueError):\n        generate_bracket([\"A\", \"B\"], seed=True)\n",
+  "hints": [
+    "Sort the cleaned team names before shuffling with `random.Random(seed)` so the result is independent of input order.",
+    "Double `bracket_size` starting at `1` until `bracket_size >= len(ordered)`.",
+    "Slice `ordered[:bye_count]` for byes and pair `ordered[bye_count:]` in steps of 2."
+  ]
+}

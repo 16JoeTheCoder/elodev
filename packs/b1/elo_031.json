@@ -1,0 +1,23 @@
+{
+  "id": "elo_031",
+  "slug": "trimmed-mean-calculator",
+  "title": "Trimmed Mean & Outlier Filter",
+  "elo": 707,
+  "mode": "build",
+  "estimated_minutes": 10,
+  "skills": [
+    "lists",
+    "slicing",
+    "arithmetic-math",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `trimmed_mean(values, trim_fraction=0.1)` that computes a symmetric trimmed mean by discarding extreme low and high values without mutating the input list.\n\n### Requirements\n1. **Input validation**:\n   - `values` must be a non-empty `list` of numeric values (`int` or `float`, none `bool`).\n   - `trim_fraction` must be a number (`int` or `float`, not `bool`) with `0.0 <= trim_fraction < 0.5`.\n   - Raise `ValueError` for invalid inputs.\n2. **Symmetric trimming**:\n   - Sort a **copy** of `values` in ascending order (`values` itself must remain unchanged).\n   - Compute `k = int(len(sorted_vals) * trim_fraction)`.\n   - Drop the lowest `k` items and the highest `k` items (if `k == 0`, drop nothing).\n   - If no elements remain after trimming, raise `ValueError`.\n3. **Return value**:\n   - Compute `mean = sum(kept) / len(kept)` rounded to 4 decimal places.\n   - Collect `dropped = sorted_vals[:k] + sorted_vals[len(sorted_vals) - k:]` when `k > 0`, else `[]`.\n   - Return `(mean, len(kept), dropped)`.\n",
+  "starter_code": "def trimmed_mean(values: list[float], trim_fraction: float = 0.1) -> tuple[float, int, list[float]]:\n    \"\"\"Return (trimmed_mean, kept_count, dropped_values) without mutating values.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def trimmed_mean(values: list[float], trim_fraction: float = 0.1) -> tuple[float, int, list[float]]:\n    if not isinstance(values, list) or not values:\n        raise ValueError(\"values must be a non-empty list\")\n    if isinstance(trim_fraction, bool) or not isinstance(trim_fraction, (int, float)):\n        raise ValueError(\"trim_fraction must be numeric\")\n    if not (0.0 <= trim_fraction < 0.5):\n        raise ValueError(\"trim_fraction must be in [0.0, 0.5)\")\n\n    cleaned = []\n    for item in values:\n        if isinstance(item, bool) or not isinstance(item, (int, float)):\n            raise ValueError(\"all items in values must be numeric\")\n        cleaned.append(float(item))\n\n    ordered = sorted(cleaned)\n    n = len(ordered)\n    k = int(n * trim_fraction)\n    if k > 0:\n        kept = ordered[k : n - k]\n        dropped = ordered[:k] + ordered[n - k :]\n    else:\n        kept = ordered\n        dropped = []\n\n    if not kept:\n        raise ValueError(\"no elements remain after trimming\")\n\n    mean_val = round(sum(kept) / len(kept), 4)\n    return (mean_val, len(kept), dropped)\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import trimmed_mean\n\n\ndef test_trims_outliers_and_does_not_mutate_input():\n    raw = [100, 10, 12, 11, 13, 14, 15, 16, 17, 1]\n    original = list(raw)\n    mean_val, kept_count, dropped = trimmed_mean(raw, 0.1)\n    assert math.isclose(mean_val, 13.5, abs_tol=1e-9)\n    assert kept_count == 8\n    assert dropped == [1.0, 100.0]\n    assert raw == original\n\n\ndef test_zero_trim_fraction_keeps_all():\n    mean_val, kept_count, dropped = trimmed_mean([4, 8, 6], 0.0)\n    assert math.isclose(mean_val, 6.0, abs_tol=1e-9)\n    assert kept_count == 3\n    assert dropped == []\n\n\ndef test_small_list_with_small_fraction_drops_none():\n    mean_val, kept_count, dropped = trimmed_mean([5, 10, 15], 0.2)\n    assert math.isclose(mean_val, 10.0, abs_tol=1e-9)\n    assert kept_count == 3\n    assert dropped == []\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        trimmed_mean([], 0.1)\n    with pytest.raises(ValueError):\n        trimmed_mean([1, 2, 3], 0.5)\n    with pytest.raises(ValueError):\n        trimmed_mean([1, 2, 3], -0.1)\n    with pytest.raises(ValueError):\n        trimmed_mean([1, True, 3], 0.1)\n\n\ndef test_trims_multiple_elements_from_each_end():\n    raw = [1, 2, 10, 12, 14, 16, 18, 20, 99, 100]\n    mean_val, kept_count, dropped = trimmed_mean(raw, 0.2)\n    assert math.isclose(mean_val, 15.0, abs_tol=1e-9)\n    assert kept_count == 6\n    assert dropped == [1.0, 2.0, 99.0, 100.0]\n",
+  "hints": [
+    "Use sorted(cleaned) rather than values.sort() so you never mutate the caller's list.",
+    "Be careful when k == 0: ordered[0 : n - 0] works, but ordered[-0:] would return the entire list! Handle k == 0 explicitly.",
+    "Validate both trim_fraction in [0.0, 0.5) and every element in values (rejecting booleans)."
+  ]
+}

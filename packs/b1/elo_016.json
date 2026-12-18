@@ -1,0 +1,23 @@
+{
+  "id": "elo_016",
+  "slug": "credit-card-masker",
+  "title": "Payment Card Classifier & Masker",
+  "elo": 554,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "string-methods",
+    "slicing",
+    "for-loops",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `inspect_payment_card(raw_number)` that cleans a payment card number, identifies the card network, masks all but the last 4 digits, and validates the Luhn checksum.\n\n### Requirements\n1. **Cleaning & validation**:\n   - `raw_number` must be a `str`; raise `ValueError` otherwise.\n   - Remove spaces (`\" \"`) and hyphens (`\"-\"`).\n   - The cleaned string must contain only ASCII digits (`0`\u2013`9`) and have length between `13` and `19` inclusive. Raise `ValueError` otherwise.\n2. **Network identification**:\n   - `\"amex\"`: length 15 and starts with `\"34\"` or `\"37\"`.\n   - `\"visa\"`: length 13, 16, or 19 and starts with `\"4\"`.\n   - `\"mastercard\"`: length 16 and starts with `\"51\"`\u2013`\"55\"`, OR starts with `\"2221\"`\u2013`\"2720\"`.\n   - `\"discover\"`: length 16 and starts with `\"6011\"` or `\"65\"`.\n   - Otherwise: `\"unknown\"`.\n3. **Masking & Luhn check**:\n   - `masked = \"*\" * (len(digits) - 4) + digits[-4:]`.\n   - Compute the Luhn checksum: starting from the rightmost digit (index 0 from right), double every second digit (indices 1, 3, 5, ... from right); if doubling exceeds 9, subtract 9. Valid if total sum `% 10 == 0`.\n   - Return `(network, masked, is_luhn_valid)`.\n",
+  "starter_code": "def inspect_payment_card(raw_number: str) -> tuple[str, str, bool]:\n    \"\"\"Return (network, masked_number, is_luhn_valid) for a payment card.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def inspect_payment_card(raw_number: str) -> tuple[str, str, bool]:\n    if not isinstance(raw_number, str):\n        raise ValueError(\"card number must be a string\")\n\n    digits = raw_number.replace(\" \", \"\").replace(\"-\", \"\")\n    if not digits.isdigit() or not (13 <= len(digits) <= 19):\n        raise ValueError(\"card number must be 13-19 digits\")\n\n    n = len(digits)\n    prefix2 = int(digits[:2])\n    prefix4 = int(digits[:4])\n\n    if n == 15 and digits[:2] in (\"34\", \"37\"):\n        network = \"amex\"\n    elif n in (13, 16, 19) and digits[0] == \"4\":\n        network = \"visa\"\n    elif n == 16 and (51 <= prefix2 <= 55 or 2221 <= prefix4 <= 2720):\n        network = \"mastercard\"\n    elif n == 16 and (digits.startswith(\"6011\") or digits.startswith(\"65\")):\n        network = \"discover\"\n    else:\n        network = \"unknown\"\n\n    total = 0\n    for idx, ch in enumerate(reversed(digits)):\n        d = int(ch)\n        if idx % 2 == 1:\n            d *= 2\n            if d > 9:\n                d -= 9\n        total += d\n\n    masked = \"*\" * (n - 4) + digits[-4:]\n    return (network, masked, total % 10 == 0)\n",
+  "tests_py": "import pytest\nfrom solution import inspect_payment_card\n\n\ndef test_valid_visa_and_amex():\n    assert inspect_payment_card(\"4532-0151-1283-0366\") == (\"visa\", \"************0366\", True)\n    assert inspect_payment_card(\"3782 822463 10005\") == (\"amex\", \"***********0005\", True)\n\n\ndef test_mastercard_ranges_and_discover():\n    assert inspect_payment_card(\"5105 1051 0510 5100\") == (\"mastercard\", \"************5100\", True)\n    assert inspect_payment_card(\"2221 0000 0000 0009\") == (\"mastercard\", \"************0009\", True)\n    assert inspect_payment_card(\"6011 1111 1111 1117\") == (\"discover\", \"************1117\", True)\n\n\ndef test_invalid_luhn_and_unknown_network():\n    assert inspect_payment_card(\"4532-0151-1283-0367\") == (\"visa\", \"************0367\", False)\n    assert inspect_payment_card(\"9999 0000 0000 0001\")[0] == \"unknown\"\n\n\ndef test_malformed_inputs_raise():\n    with pytest.raises(ValueError):\n        inspect_payment_card(\"1234-5678\")\n    with pytest.raises(ValueError):\n        inspect_payment_card(\"4532-0151-1283-036A\")\n    with pytest.raises(ValueError):\n        inspect_payment_card(4532015112830366)\n",
+  "hints": [
+    "Strip spaces and hyphens first, then verify digits.isdigit() and 13 <= len(digits) <= 19.",
+    "Iterate over reversed(digits) with enumerate so every odd index (1, 3, 5, ...) gets doubled for Luhn.",
+    "Mastercard covers both 51-55 (2-digit prefix) and 2221-2720 (4-digit prefix) for 16-digit cards."
+  ]
+}

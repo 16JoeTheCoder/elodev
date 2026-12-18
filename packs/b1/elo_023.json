@@ -1,0 +1,23 @@
+{
+  "id": "elo_023",
+  "slug": "caesar-shift-cipher",
+  "title": "Caesar Shift Cipher",
+  "elo": 625,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "for-loops",
+    "string-methods",
+    "arithmetic-math",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `caesar_cipher(text, shift, shift_digits=False)` that applies a Caesar shift to ASCII letters (preserving case) and optionally ASCII digits.\n\n### Requirements\n1. **Input validation**:\n   - `text` must be a `str`.\n   - `shift` must be an `int` (not `bool`), and may be positive, negative, or larger than 26.\n   - `shift_digits` must be a `bool`. Raise `ValueError` otherwise.\n2. **Transformation rules**:\n   - Uppercase ASCII letters (`A`\u2013`Z`) shift cyclically modulo 26, staying uppercase.\n   - Lowercase ASCII letters (`a`\u2013`z`) shift cyclically modulo 26, staying lowercase.\n   - If `shift_digits` is `True`, ASCII digits (`0`\u2013`9`) shift cyclically modulo 10; if `False`, digits remain unchanged.\n   - All other characters (spaces, punctuation, symbols) remain unchanged.\n3. **Return value**:\n   - Return `(transformed_text, changed_count)` where `changed_count` is the total number of character positions that were eligible for shifting (all ASCII letters, plus ASCII digits when `shift_digits=True`), even if `shift % 26 == 0`.\n",
+  "starter_code": "def caesar_cipher(text: str, shift: int, shift_digits: bool = False) -> tuple[str, int]:\n    \"\"\"Apply Caesar shift and return (transformed_text, shifted_char_count).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def caesar_cipher(text: str, shift: int, shift_digits: bool = False) -> tuple[str, int]:\n    if not isinstance(text, str):\n        raise ValueError(\"text must be a string\")\n    if type(shift) is not int:\n        raise ValueError(\"shift must be an integer\")\n    if type(shift_digits) is not bool:\n        raise ValueError(\"shift_digits must be a boolean\")\n\n    out = []\n    shifted_count = 0\n\n    for ch in text:\n        if \"A\" <= ch <= \"Z\":\n            offset = (ord(ch) - ord(\"A\") + shift) % 26\n            out.append(chr(ord(\"A\") + offset))\n            shifted_count += 1\n        elif \"a\" <= ch <= \"z\":\n            offset = (ord(ch) - ord(\"a\") + shift) % 26\n            out.append(chr(ord(\"a\") + offset))\n            shifted_count += 1\n        elif shift_digits and \"0\" <= ch <= \"9\":\n            offset = (ord(ch) - ord(\"0\") + shift) % 10\n            out.append(chr(ord(\"0\") + offset))\n            shifted_count += 1\n        else:\n            out.append(ch)\n\n    return (\"\".join(out), shifted_count)\n",
+  "tests_py": "import pytest\nfrom solution import caesar_cipher\n\n\ndef test_preserves_case_and_punctuation():\n    assert caesar_cipher(\"Hello, World! 123\", 3) == (\"Khoor, Zruog! 123\", 10)\n    assert caesar_cipher(\"XyZ\", 2) == (\"ZaB\", 3)\n\n\ndef test_negative_and_large_shifts_round_trip():\n    enc, count = caesar_cipher(\"Attack at 09:45!\", 55, shift_digits=True)\n    assert enc == \"Dwwdfn dw 54:90!\"\n    assert count == 12\n    dec, _ = caesar_cipher(enc, -55, shift_digits=True)\n    assert dec == \"Attack at 09:45!\"\n\n\ndef test_empty_string_and_zero_shift():\n    assert caesar_cipher(\"\", 5) == (\"\", 0)\n    assert caesar_cipher(\"abc\", 0) == (\"abc\", 3)\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        caesar_cipher(123, 3)\n    with pytest.raises(ValueError):\n        caesar_cipher(\"abc\", True)\n    with pytest.raises(ValueError):\n        caesar_cipher(\"abc\", 3, shift_digits=\"yes\")\n",
+  "hints": [
+    "Use ord(ch) - ord('A') (or 'a' / '0'), add shift, take modulo 26 (or 10), and convert back with chr().",
+    "Python's % operator always returns a non-negative remainder for positive divisors, so negative shifts wrap automatically.",
+    "Remember to count shifted_count for every eligible character processed, including digits only when shift_digits is True."
+  ]
+}

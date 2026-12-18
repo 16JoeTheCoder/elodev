@@ -1,0 +1,23 @@
+{
+  "id": "elo_034",
+  "slug": "dedupe-preserve-order",
+  "title": "Case-Insensitive Tag Deduplicator",
+  "elo": 738,
+  "mode": "build",
+  "estimated_minutes": 10,
+  "skills": [
+    "lists",
+    "list-methods",
+    "string-methods",
+    "for-loops"
+  ],
+  "prompt_md": "Write a function `clean_and_dedupe_tags(raw_tags)` that normalizes a list of user-entered tags, removes empty entries and case-insensitive duplicates, and preserves the original first-seen order.\n\n### Requirements\n1. **Input validation**:\n   - `raw_tags` must be a `list` where every element is a `str` (the list itself may be empty). Raise `ValueError` otherwise.\n2. **Tag normalization**:\n   - For each raw tag:\n     - Strip leading/trailing whitespace and any leading `\"#\"` characters, then strip whitespace again.\n     - Lowercase the string.\n     - Collapse any internal runs of whitespace into a single hyphen `\"-\"` (e.g. `\"  #Machine   Learning \"` -> `\"machine-learning\"`).\n   - If the normalized tag is empty (`\"\"`), increment `dropped_empty_count` and skip it.\n3. **Deduplication & return value**:\n   - Keep only the **first** occurrence of each normalized tag, preserving original order.\n   - Count how many normalized tags were skipped as duplicates (`removed_duplicate_count`).\n   - Return `(clean_tags, removed_duplicate_count, dropped_empty_count)`. Do not mutate `raw_tags`.\n",
+  "starter_code": "def clean_and_dedupe_tags(raw_tags: list[str]) -> tuple[list[str], int, int]:\n    \"\"\"Normalize and deduplicate tags, returning (clean_tags, dup_count, empty_count).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def clean_and_dedupe_tags(raw_tags: list[str]) -> tuple[list[str], int, int]:\n    if not isinstance(raw_tags, list):\n        raise ValueError(\"raw_tags must be a list\")\n\n    clean_tags = []\n    seen = set()\n    dup_count = 0\n    empty_count = 0\n\n    for item in raw_tags:\n        if not isinstance(item, str):\n            raise ValueError(\"every tag must be a string\")\n\n        trimmed = item.strip().lstrip(\"#\").strip().lower()\n        parts = trimmed.split()\n        normalized = \"-\".join(parts)\n\n        if not normalized:\n            empty_count += 1\n            continue\n\n        if normalized in seen:\n            dup_count += 1\n        else:\n            seen.add(normalized)\n            clean_tags.append(normalized)\n\n    return (clean_tags, dup_count, empty_count)\n",
+  "tests_py": "import pytest\nfrom solution import clean_and_dedupe_tags\n\n\ndef test_normalizes_and_preserves_first_seen_order():\n    raw = [\"  #Python \", \"Data   Science\", \"python\", \"###\", \"  \", \"data science\", \"CS50P\"]\n    tags, dups, empties = clean_and_dedupe_tags(raw)\n    assert tags == [\"python\", \"data-science\", \"cs50p\"]\n    assert dups == 2\n    assert empties == 2\n\n\ndef test_empty_input_list():\n    assert clean_and_dedupe_tags([]) == ([], 0, 0)\n\n\ndef test_does_not_mutate_original_list():\n    raw = [\"#Web  Dev\", \"web dev\"]\n    clean_and_dedupe_tags(raw)\n    assert raw == [\"#Web  Dev\", \"web dev\"]\n\n\ndef test_non_list_or_non_string_element_raises():\n    with pytest.raises(ValueError):\n        clean_and_dedupe_tags(\"python, cs50\")\n    with pytest.raises(ValueError):\n        clean_and_dedupe_tags([\"python\", 123])\n",
+  "hints": [
+    "Using '-'.join(trimmed.split()) neatly collapses any run of spaces or tabs into a single hyphen and yields '' when empty.",
+    "Track already-accepted tags in a helper set (or list) so you can append to clean_tags only on the first occurrence.",
+    "Remember to strip whitespace both before and after lstrip('#') to handle inputs like ' #  tag ' or '### '."
+  ]
+}

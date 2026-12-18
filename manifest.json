@@ -1,0 +1,4221 @@
+{
+  "pack_id": "elodev-core",
+  "version": "1.0.0",
+  "total_problems": 200,
+  "counts_by_elo_band": {
+    "400-799": 40,
+    "800-1199": 40,
+    "1200-1599": 40,
+    "1600-1999": 40,
+    "2000-2500": 40
+  },
+  "counts_by_mode": {
+    "build": 124,
+    "debug": 66,
+    "extend": 10
+  },
+  "skill_index": {
+    "argparse-cli": [
+      "elo_151",
+      "elo_152",
+      "elo_153",
+      "elo_154",
+      "elo_155",
+      "elo_156",
+      "elo_157",
+      "elo_158",
+      "elo_159",
+      "elo_160"
+    ],
+    "arithmetic-math": [
+      "elo_001",
+      "elo_003",
+      "elo_004",
+      "elo_008",
+      "elo_009",
+      "elo_010",
+      "elo_018",
+      "elo_019",
+      "elo_021",
+      "elo_023",
+      "elo_024",
+      "elo_025",
+      "elo_027",
+      "elo_028",
+      "elo_031",
+      "elo_033",
+      "elo_037",
+      "elo_038",
+      "elo_040",
+      "elo_042",
+      "elo_046",
+      "elo_047",
+      "elo_049",
+      "elo_070",
+      "elo_085",
+      "elo_092",
+      "elo_106",
+      "elo_117",
+      "elo_123",
+      "elo_127",
+      "elo_166"
+    ],
+    "backtracking": [
+      "elo_164",
+      "elo_184",
+      "elo_198"
+    ],
+    "bfs-dfs": [
+      "elo_181",
+      "elo_182",
+      "elo_183",
+      "elo_189",
+      "elo_190",
+      "elo_193"
+    ],
+    "binary-search": [
+      "elo_185",
+      "elo_186",
+      "elo_196",
+      "elo_200"
+    ],
+    "boolean-logic": [
+      "elo_004",
+      "elo_006",
+      "elo_010",
+      "elo_014",
+      "elo_038",
+      "elo_104"
+    ],
+    "classes-oop": [
+      "elo_121",
+      "elo_122",
+      "elo_123",
+      "elo_125",
+      "elo_126",
+      "elo_128",
+      "elo_130",
+      "elo_132",
+      "elo_134",
+      "elo_138",
+      "elo_139",
+      "elo_140",
+      "elo_144",
+      "elo_145",
+      "elo_146",
+      "elo_149",
+      "elo_150",
+      "elo_155",
+      "elo_160",
+      "elo_163",
+      "elo_179",
+      "elo_181",
+      "elo_182",
+      "elo_184",
+      "elo_187",
+      "elo_192"
+    ],
+    "conditionals": [
+      "elo_001",
+      "elo_002",
+      "elo_003",
+      "elo_004",
+      "elo_005",
+      "elo_006",
+      "elo_007",
+      "elo_009",
+      "elo_010",
+      "elo_011",
+      "elo_012",
+      "elo_013",
+      "elo_014",
+      "elo_015",
+      "elo_016",
+      "elo_017",
+      "elo_018",
+      "elo_019",
+      "elo_020",
+      "elo_023",
+      "elo_025",
+      "elo_026",
+      "elo_028",
+      "elo_029",
+      "elo_030",
+      "elo_032",
+      "elo_035",
+      "elo_036",
+      "elo_041",
+      "elo_130"
+    ],
+    "context-managers": [
+      "elo_134",
+      "elo_137",
+      "elo_140"
+    ],
+    "csv-io": [
+      "elo_082",
+      "elo_085",
+      "elo_089",
+      "elo_092",
+      "elo_097",
+      "elo_102",
+      "elo_108",
+      "elo_112",
+      "elo_119",
+      "elo_152"
+    ],
+    "custom-exceptions": [
+      "elo_041",
+      "elo_042",
+      "elo_044",
+      "elo_045",
+      "elo_046",
+      "elo_047",
+      "elo_048",
+      "elo_049",
+      "elo_069",
+      "elo_075",
+      "elo_076",
+      "elo_080",
+      "elo_122",
+      "elo_144",
+      "elo_147",
+      "elo_177"
+    ],
+    "dataclasses": [
+      "elo_124",
+      "elo_129"
+    ],
+    "decorators": [
+      "elo_141",
+      "elo_142",
+      "elo_143",
+      "elo_144",
+      "elo_145",
+      "elo_147",
+      "elo_148",
+      "elo_149",
+      "elo_150",
+      "elo_155",
+      "elo_160"
+    ],
+    "defaultdict-counter": [
+      "elo_051",
+      "elo_052",
+      "elo_054",
+      "elo_057",
+      "elo_059",
+      "elo_060",
+      "elo_074",
+      "elo_076",
+      "elo_079",
+      "elo_092",
+      "elo_101",
+      "elo_154",
+      "elo_162",
+      "elo_171"
+    ],
+    "dict-comprehension": [
+      "elo_055",
+      "elo_085",
+      "elo_086",
+      "elo_087",
+      "elo_095",
+      "elo_097",
+      "elo_100",
+      "elo_102",
+      "elo_107",
+      "elo_111",
+      "elo_119"
+    ],
+    "dictionaries": [
+      "elo_042",
+      "elo_043",
+      "elo_045",
+      "elo_048",
+      "elo_049",
+      "elo_050",
+      "elo_051",
+      "elo_052",
+      "elo_053",
+      "elo_054",
+      "elo_055",
+      "elo_056",
+      "elo_057",
+      "elo_058",
+      "elo_059",
+      "elo_060",
+      "elo_063",
+      "elo_064",
+      "elo_066",
+      "elo_067",
+      "elo_071",
+      "elo_072",
+      "elo_073",
+      "elo_074",
+      "elo_075",
+      "elo_077",
+      "elo_078",
+      "elo_079",
+      "elo_081",
+      "elo_083",
+      "elo_084",
+      "elo_088",
+      "elo_092",
+      "elo_096",
+      "elo_098",
+      "elo_102",
+      "elo_103",
+      "elo_104",
+      "elo_108",
+      "elo_109",
+      "elo_112",
+      "elo_116",
+      "elo_118",
+      "elo_120",
+      "elo_133",
+      "elo_134",
+      "elo_153",
+      "elo_177"
+    ],
+    "dunder-methods": [
+      "elo_123",
+      "elo_124",
+      "elo_128",
+      "elo_129"
+    ],
+    "dynamic-programming": [
+      "elo_194",
+      "elo_195",
+      "elo_196",
+      "elo_197",
+      "elo_198",
+      "elo_199",
+      "elo_200"
+    ],
+    "edge-case-testing": [
+      "elo_043",
+      "elo_053",
+      "elo_056",
+      "elo_063",
+      "elo_064",
+      "elo_066",
+      "elo_070",
+      "elo_071",
+      "elo_072",
+      "elo_073",
+      "elo_076",
+      "elo_163",
+      "elo_167",
+      "elo_171",
+      "elo_175",
+      "elo_179",
+      "elo_183",
+      "elo_187",
+      "elo_191",
+      "elo_195",
+      "elo_199"
+    ],
+    "file-io": [
+      "elo_081",
+      "elo_082",
+      "elo_083",
+      "elo_084",
+      "elo_086",
+      "elo_087",
+      "elo_088",
+      "elo_089",
+      "elo_090",
+      "elo_091",
+      "elo_093",
+      "elo_095",
+      "elo_096",
+      "elo_098",
+      "elo_099",
+      "elo_101",
+      "elo_103",
+      "elo_105",
+      "elo_106",
+      "elo_107",
+      "elo_108",
+      "elo_112",
+      "elo_117",
+      "elo_118",
+      "elo_120",
+      "elo_137",
+      "elo_156",
+      "elo_157"
+    ],
+    "for-loops": [
+      "elo_002",
+      "elo_005",
+      "elo_008",
+      "elo_011",
+      "elo_012",
+      "elo_015",
+      "elo_016",
+      "elo_017",
+      "elo_022",
+      "elo_023",
+      "elo_024",
+      "elo_025",
+      "elo_026",
+      "elo_029",
+      "elo_030",
+      "elo_032",
+      "elo_033",
+      "elo_034",
+      "elo_035",
+      "elo_036",
+      "elo_037",
+      "elo_039",
+      "elo_040"
+    ],
+    "functions-scope": [
+      "elo_053",
+      "elo_058",
+      "elo_072",
+      "elo_141",
+      "elo_143",
+      "elo_149",
+      "elo_150"
+    ],
+    "generators": [
+      "elo_131",
+      "elo_133",
+      "elo_135",
+      "elo_136",
+      "elo_138",
+      "elo_139",
+      "elo_154",
+      "elo_158",
+      "elo_188"
+    ],
+    "graph-algorithms": [
+      "elo_159",
+      "elo_189",
+      "elo_190",
+      "elo_191",
+      "elo_192",
+      "elo_193"
+    ],
+    "hash-maps": [
+      "elo_142",
+      "elo_161",
+      "elo_162",
+      "elo_163",
+      "elo_168",
+      "elo_169",
+      "elo_171",
+      "elo_172",
+      "elo_174",
+      "elo_178",
+      "elo_184"
+    ],
+    "heaps-priority-queue": [
+      "elo_135",
+      "elo_178",
+      "elo_187",
+      "elo_188",
+      "elo_189",
+      "elo_191"
+    ],
+    "inheritance-polymorphism": [
+      "elo_125",
+      "elo_127",
+      "elo_130"
+    ],
+    "input-validation": [
+      "elo_001",
+      "elo_002",
+      "elo_004",
+      "elo_005",
+      "elo_006",
+      "elo_007",
+      "elo_008",
+      "elo_009",
+      "elo_010",
+      "elo_013",
+      "elo_015",
+      "elo_018",
+      "elo_019",
+      "elo_020",
+      "elo_021",
+      "elo_024",
+      "elo_026",
+      "elo_027",
+      "elo_028",
+      "elo_031",
+      "elo_037",
+      "elo_041",
+      "elo_042",
+      "elo_043",
+      "elo_044",
+      "elo_045",
+      "elo_046",
+      "elo_047",
+      "elo_048",
+      "elo_049",
+      "elo_050",
+      "elo_051",
+      "elo_055",
+      "elo_058",
+      "elo_061",
+      "elo_062",
+      "elo_064",
+      "elo_065",
+      "elo_067",
+      "elo_068",
+      "elo_070",
+      "elo_075",
+      "elo_077",
+      "elo_081",
+      "elo_094",
+      "elo_096",
+      "elo_102",
+      "elo_109",
+      "elo_111",
+      "elo_121",
+      "elo_122",
+      "elo_124",
+      "elo_126",
+      "elo_133",
+      "elo_136",
+      "elo_139",
+      "elo_146",
+      "elo_161",
+      "elo_162",
+      "elo_164",
+      "elo_165",
+      "elo_166",
+      "elo_168",
+      "elo_169",
+      "elo_170",
+      "elo_172",
+      "elo_173",
+      "elo_174",
+      "elo_176",
+      "elo_177",
+      "elo_178",
+      "elo_180",
+      "elo_181",
+      "elo_182",
+      "elo_185",
+      "elo_186",
+      "elo_188",
+      "elo_189",
+      "elo_190",
+      "elo_192",
+      "elo_193",
+      "elo_194",
+      "elo_196",
+      "elo_197",
+      "elo_198",
+      "elo_200"
+    ],
+    "iterators": [
+      "elo_132",
+      "elo_135",
+      "elo_188"
+    ],
+    "json-io": [
+      "elo_083",
+      "elo_088",
+      "elo_093",
+      "elo_095",
+      "elo_100",
+      "elo_104",
+      "elo_109",
+      "elo_113",
+      "elo_115",
+      "elo_116",
+      "elo_151",
+      "elo_153",
+      "elo_159",
+      "elo_160"
+    ],
+    "list-comprehension": [
+      "elo_082",
+      "elo_085",
+      "elo_089",
+      "elo_090",
+      "elo_091",
+      "elo_097",
+      "elo_103",
+      "elo_110",
+      "elo_112",
+      "elo_114",
+      "elo_117",
+      "elo_118",
+      "elo_119"
+    ],
+    "list-methods": [
+      "elo_029",
+      "elo_034",
+      "elo_039"
+    ],
+    "lists": [
+      "elo_006",
+      "elo_012",
+      "elo_014",
+      "elo_018",
+      "elo_022",
+      "elo_024",
+      "elo_025",
+      "elo_027",
+      "elo_029",
+      "elo_030",
+      "elo_031",
+      "elo_032",
+      "elo_033",
+      "elo_034",
+      "elo_035",
+      "elo_036",
+      "elo_037",
+      "elo_038",
+      "elo_039",
+      "elo_040",
+      "elo_065",
+      "elo_068",
+      "elo_109",
+      "elo_116",
+      "elo_125",
+      "elo_165",
+      "elo_167",
+      "elo_175",
+      "elo_180",
+      "elo_185",
+      "elo_186",
+      "elo_194",
+      "elo_195",
+      "elo_196",
+      "elo_199"
+    ],
+    "loop-control": [
+      "elo_021"
+    ],
+    "memoization": [
+      "elo_142",
+      "elo_148",
+      "elo_198"
+    ],
+    "pathlib": [
+      "elo_081",
+      "elo_083",
+      "elo_086",
+      "elo_099",
+      "elo_105",
+      "elo_113",
+      "elo_115",
+      "elo_118",
+      "elo_137",
+      "elo_151",
+      "elo_156"
+    ],
+    "properties-descriptors": [
+      "elo_121",
+      "elo_126",
+      "elo_127",
+      "elo_146",
+      "elo_148"
+    ],
+    "regex-groups": [
+      "elo_087",
+      "elo_090",
+      "elo_091",
+      "elo_093",
+      "elo_094",
+      "elo_098",
+      "elo_101",
+      "elo_103",
+      "elo_106",
+      "elo_107",
+      "elo_110",
+      "elo_113",
+      "elo_114",
+      "elo_117",
+      "elo_120",
+      "elo_128",
+      "elo_158"
+    ],
+    "regex-matching": [
+      "elo_084",
+      "elo_091",
+      "elo_095",
+      "elo_096",
+      "elo_099",
+      "elo_104",
+      "elo_105",
+      "elo_110",
+      "elo_111"
+    ],
+    "regex-substitution": [
+      "elo_089",
+      "elo_090",
+      "elo_093",
+      "elo_098",
+      "elo_105",
+      "elo_110",
+      "elo_114",
+      "elo_120",
+      "elo_157"
+    ],
+    "set-comprehension": [
+      "elo_056",
+      "elo_087",
+      "elo_097",
+      "elo_100",
+      "elo_107",
+      "elo_111"
+    ],
+    "sets": [
+      "elo_052",
+      "elo_053",
+      "elo_055",
+      "elo_056",
+      "elo_057",
+      "elo_058",
+      "elo_059",
+      "elo_060",
+      "elo_061",
+      "elo_069",
+      "elo_075",
+      "elo_077",
+      "elo_079",
+      "elo_086",
+      "elo_116",
+      "elo_132",
+      "elo_169",
+      "elo_174",
+      "elo_190"
+    ],
+    "slicing": [
+      "elo_003",
+      "elo_011",
+      "elo_016",
+      "elo_017",
+      "elo_020",
+      "elo_031",
+      "elo_033",
+      "elo_038"
+    ],
+    "sliding-window": [
+      "elo_131",
+      "elo_136",
+      "elo_147",
+      "elo_171",
+      "elo_172",
+      "elo_173",
+      "elo_174"
+    ],
+    "sorting-key-functions": [
+      "elo_051",
+      "elo_052",
+      "elo_054",
+      "elo_060",
+      "elo_062",
+      "elo_094",
+      "elo_099",
+      "elo_101",
+      "elo_113",
+      "elo_114",
+      "elo_115",
+      "elo_124",
+      "elo_129",
+      "elo_145",
+      "elo_152",
+      "elo_161",
+      "elo_164",
+      "elo_170",
+      "elo_192",
+      "elo_200"
+    ],
+    "stacks-queues": [
+      "elo_131",
+      "elo_140",
+      "elo_173",
+      "elo_175",
+      "elo_176",
+      "elo_177",
+      "elo_178",
+      "elo_179",
+      "elo_180"
+    ],
+    "stdlib-datetime": [
+      "elo_061",
+      "elo_062",
+      "elo_063",
+      "elo_066",
+      "elo_069",
+      "elo_070",
+      "elo_073",
+      "elo_076",
+      "elo_078",
+      "elo_079",
+      "elo_080",
+      "elo_115",
+      "elo_119"
+    ],
+    "stdlib-itertools": [
+      "elo_066",
+      "elo_067",
+      "elo_068",
+      "elo_069",
+      "elo_071",
+      "elo_100"
+    ],
+    "stdlib-random": [
+      "elo_065",
+      "elo_067"
+    ],
+    "stdlib-statistics": [
+      "elo_063",
+      "elo_064",
+      "elo_068",
+      "elo_074"
+    ],
+    "string-methods": [
+      "elo_002",
+      "elo_003",
+      "elo_005",
+      "elo_007",
+      "elo_008",
+      "elo_011",
+      "elo_012",
+      "elo_013",
+      "elo_014",
+      "elo_015",
+      "elo_016",
+      "elo_017",
+      "elo_019",
+      "elo_020",
+      "elo_022",
+      "elo_023",
+      "elo_026",
+      "elo_030",
+      "elo_034",
+      "elo_045",
+      "elo_050",
+      "elo_054",
+      "elo_059",
+      "elo_084",
+      "elo_106",
+      "elo_161",
+      "elo_168",
+      "elo_176",
+      "elo_197"
+    ],
+    "trees": [
+      "elo_138",
+      "elo_181",
+      "elo_182",
+      "elo_183",
+      "elo_184"
+    ],
+    "try-except": [
+      "elo_041",
+      "elo_043",
+      "elo_044",
+      "elo_046",
+      "elo_048",
+      "elo_050",
+      "elo_078",
+      "elo_080",
+      "elo_082",
+      "elo_088",
+      "elo_141"
+    ],
+    "tuples": [
+      "elo_007",
+      "elo_009",
+      "elo_013",
+      "elo_022",
+      "elo_032",
+      "elo_035",
+      "elo_036",
+      "elo_039",
+      "elo_040",
+      "elo_047",
+      "elo_062",
+      "elo_065",
+      "elo_094",
+      "elo_108",
+      "elo_170"
+    ],
+    "two-pointers": [
+      "elo_164",
+      "elo_165",
+      "elo_166",
+      "elo_167",
+      "elo_170"
+    ],
+    "type-annotations": [
+      "elo_143"
+    ],
+    "unit-testing": [
+      "elo_071",
+      "elo_072",
+      "elo_073",
+      "elo_074",
+      "elo_077",
+      "elo_078",
+      "elo_080"
+    ],
+    "variables-types": [
+      "elo_001"
+    ],
+    "while-loops": [
+      "elo_021",
+      "elo_027",
+      "elo_028",
+      "elo_044",
+      "elo_057",
+      "elo_061"
+    ]
+  },
+  "problems": [
+    {
+      "id": "elo_001",
+      "slug": "cafe-tip-splitter",
+      "title": "Cafe Bill & Tip Splitter",
+      "elo": 400,
+      "mode": "build",
+      "estimated_minutes": 6,
+      "skills": [
+        "variables-types",
+        "arithmetic-math",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_001.json",
+      "sha256": "88ed75798b9118bfaf845082427a5c087aa1f441201c2144ab5f96b8b33b7cfc"
+    },
+    {
+      "id": "elo_002",
+      "slug": "username-handle-normalizer",
+      "title": "Username Handle Normalizer",
+      "elo": 410,
+      "mode": "build",
+      "estimated_minutes": 6,
+      "skills": [
+        "string-methods",
+        "conditionals",
+        "for-loops",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_002.json",
+      "sha256": "a8e6c5509be1dcf1626aa598aecb461b3cf5f25c7a13a5936248d3f542c16f96"
+    },
+    {
+      "id": "elo_003",
+      "slug": "temperature-band-converter",
+      "title": "Temperature Band Converter",
+      "elo": 420,
+      "mode": "build",
+      "estimated_minutes": 7,
+      "skills": [
+        "string-methods",
+        "slicing",
+        "arithmetic-math",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_003.json",
+      "sha256": "3715a83779f098417fc967f6bc97564e7024f2f5a513f90d1cb2659fb478d96d"
+    },
+    {
+      "id": "elo_004",
+      "slug": "shipping-tier-calculator",
+      "title": "Parcel Shipping Calculator",
+      "elo": 431,
+      "mode": "build",
+      "estimated_minutes": 7,
+      "skills": [
+        "arithmetic-math",
+        "conditionals",
+        "boolean-logic",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_004.json",
+      "sha256": "d5c5e377d9076ec2ab414d003df6856a10cfa66f45add6d8c648ed538eed9a1a"
+    },
+    {
+      "id": "elo_005",
+      "slug": "time-duration-parser",
+      "title": "Compact Duration Parser",
+      "elo": 441,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "for-loops",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_005.json",
+      "sha256": "13f1fad67ee760adbadc88c3d42b65891202c8432209fe058fe7df002c7ac125"
+    },
+    {
+      "id": "elo_006",
+      "slug": "movie-ticket-pricer",
+      "title": "Cinema Ticket Pricer",
+      "elo": 451,
+      "mode": "build",
+      "estimated_minutes": 7,
+      "skills": [
+        "conditionals",
+        "boolean-logic",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_006.json",
+      "sha256": "43ca54d58ed1c7ad4734c882a05bb35b99c48a7d1954f01568d0523d9592a88f"
+    },
+    {
+      "id": "elo_007",
+      "slug": "email-domain-classifier",
+      "title": "Email Address Classifier",
+      "elo": 461,
+      "mode": "build",
+      "estimated_minutes": 7,
+      "skills": [
+        "string-methods",
+        "conditionals",
+        "tuples",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_007.json",
+      "sha256": "074b6e9f49894a37cdc43e5c99941e0801a266e5e381bd1e24274416be54b641"
+    },
+    {
+      "id": "elo_008",
+      "slug": "isbn10-format-validator",
+      "title": "ISBN-10 Cleaner & Checksum Validator",
+      "elo": 472,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "for-loops",
+        "arithmetic-math",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_008.json",
+      "sha256": "f471badfb6ca6b094145d062e568a9c44bfd772317521863dde3285b1c434450"
+    },
+    {
+      "id": "elo_009",
+      "slug": "fuel-trip-estimator",
+      "title": "Road Trip Fuel Estimator",
+      "elo": 482,
+      "mode": "build",
+      "estimated_minutes": 7,
+      "skills": [
+        "arithmetic-math",
+        "conditionals",
+        "tuples",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_009.json",
+      "sha256": "8811c8292b1b62d027a678a6185058c8121b966f620d5dfd7618983acdb265bb"
+    },
+    {
+      "id": "elo_010",
+      "slug": "grade-curve-evaluator",
+      "title": "Exam Score & Curve Evaluator",
+      "elo": 492,
+      "mode": "build",
+      "estimated_minutes": 7,
+      "skills": [
+        "arithmetic-math",
+        "conditionals",
+        "boolean-logic",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_010.json",
+      "sha256": "57c9d35210d337808d14a613e177192fb9e748fd929930c5d3b28985e7268306"
+    },
+    {
+      "id": "elo_011",
+      "slug": "license-plate-inspector",
+      "title": "Vanity License Plate Inspector",
+      "elo": 502,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "slicing",
+        "conditionals",
+        "for-loops"
+      ],
+      "path": "packs/b1/elo_011.json",
+      "sha256": "fc3e0b8921fafb8c55d11bcb19b7551c6499bed6df3b89925091366e4ad8f0a6"
+    },
+    {
+      "id": "elo_012",
+      "slug": "password-policy-auditor",
+      "title": "Password Strength Auditor",
+      "elo": 513,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "for-loops",
+        "conditionals",
+        "lists"
+      ],
+      "path": "packs/b1/elo_012.json",
+      "sha256": "a739a8f5b0bcee76d11e3ddb8a3f806c0b2985ab6fc75dd6afc35e17da038976"
+    },
+    {
+      "id": "elo_013",
+      "slug": "semver-comparator",
+      "title": "Semantic Version Comparator",
+      "elo": 523,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "conditionals",
+        "tuples",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_013.json",
+      "sha256": "9a824485ff682b1f9a9f8fddb35caf033be2dcaa171a1f0992bbfa7902dcfd1d"
+    },
+    {
+      "id": "elo_014",
+      "slug": "date-calendar-validator",
+      "title": "ISO Date Validator & Day-of-Year",
+      "elo": 533,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "conditionals",
+        "boolean-logic",
+        "lists"
+      ],
+      "path": "packs/b1/elo_014.json",
+      "sha256": "896dcc823b3d0c56728d1777f0ab47be755483b4229a93d7ad1e0f6ea650455a"
+    },
+    {
+      "id": "elo_015",
+      "slug": "roman-digit-decoder",
+      "title": "Strict Roman Numeral Decoder",
+      "elo": 543,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "string-methods",
+        "for-loops",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_015.json",
+      "sha256": "3b1182ff7246b08b096caff2267e3beb986cc18adc0a856663d7df07760e7e3d"
+    },
+    {
+      "id": "elo_016",
+      "slug": "credit-card-masker",
+      "title": "Payment Card Classifier & Masker",
+      "elo": 554,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "string-methods",
+        "slicing",
+        "for-loops",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_016.json",
+      "sha256": "0e3dce38f5eb7b702885476c294cc20e75904a28f34777dffd1603608faa80ab"
+    },
+    {
+      "id": "elo_017",
+      "slug": "slug-title-builder",
+      "title": "URL Slug Builder",
+      "elo": 564,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "slicing",
+        "for-loops",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_017.json",
+      "sha256": "bc6058fd36397b7c9101707a6960c586816d6f57af70895a7132df918d77135b"
+    },
+    {
+      "id": "elo_018",
+      "slug": "triangle-geometry-classifier",
+      "title": "Triangle Geometry Classifier",
+      "elo": 574,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "arithmetic-math",
+        "conditionals",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_018.json",
+      "sha256": "85a40ae0abb5e0e8a992ac657ec52681ef45691657e968563994649f995365c3"
+    },
+    {
+      "id": "elo_019",
+      "slug": "clock-angle-calculator",
+      "title": "Analog Clock Angle Calculator",
+      "elo": 584,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "string-methods",
+        "arithmetic-math",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_019.json",
+      "sha256": "7a88a9f5042910b89a7e1e8c55615549e3bab8e93a719a8ba751be58faed027c"
+    },
+    {
+      "id": "elo_020",
+      "slug": "phone-number-normalizer",
+      "title": "NANP Phone Number Normalizer",
+      "elo": 595,
+      "mode": "build",
+      "estimated_minutes": 8,
+      "skills": [
+        "string-methods",
+        "slicing",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_020.json",
+      "sha256": "7848de495a7e767363221732acea93353d7e5bcad1e4ad0bd987304a8d08823c"
+    },
+    {
+      "id": "elo_021",
+      "slug": "collatz-trajectory-stats",
+      "title": "Collatz Trajectory Analyzer",
+      "elo": 605,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "while-loops",
+        "loop-control",
+        "arithmetic-math",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_021.json",
+      "sha256": "f662d3ecf82ad5005174c46412b8b22b8467e3b7fc8e5619f264bb07be488ca6"
+    },
+    {
+      "id": "elo_022",
+      "slug": "run-length-codec",
+      "title": "Run-Length String Encoder",
+      "elo": 615,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "for-loops",
+        "string-methods",
+        "lists",
+        "tuples"
+      ],
+      "path": "packs/b1/elo_022.json",
+      "sha256": "60d34238a78bb2af24e93f058efa750412655bdfa74d3071f11757c0996f419d"
+    },
+    {
+      "id": "elo_023",
+      "slug": "caesar-shift-cipher",
+      "title": "Caesar Shift Cipher",
+      "elo": 625,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "for-loops",
+        "string-methods",
+        "arithmetic-math",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_023.json",
+      "sha256": "3e0fe7787e822b44908dacefb66d33557f16cc466bba56fbdbefdae60441ba84"
+    },
+    {
+      "id": "elo_024",
+      "slug": "vending-change-maker",
+      "title": "Bounded Coin Change Dispenser",
+      "elo": 636,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "arithmetic-math",
+        "for-loops",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_024.json",
+      "sha256": "0647bdf23e00282d2957c807960a28d9a5136d30261409c1e9e87933b01dc4d6"
+    },
+    {
+      "id": "elo_025",
+      "slug": "streak-tracker-analyzer",
+      "title": "Workout Streak Analyzer",
+      "elo": 646,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "for-loops",
+        "lists",
+        "conditionals",
+        "arithmetic-math"
+      ],
+      "path": "packs/b1/elo_025.json",
+      "sha256": "42ace88206cee95c216908f7d2f712729fa9d49a230b46142ef262dd2268d71b"
+    },
+    {
+      "id": "elo_026",
+      "slug": "vowel-consonant-syllable-estimator",
+      "title": "Word Syllable & Rhythm Estimator",
+      "elo": 656,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "string-methods",
+        "for-loops",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_026.json",
+      "sha256": "49bae82d54022727aea7701f4b047d3032d8756d63031a4d928b2edd04cc38b7"
+    },
+    {
+      "id": "elo_027",
+      "slug": "prime-factor-decomposer",
+      "title": "Prime Factor Decomposer",
+      "elo": 666,
+      "mode": "build",
+      "estimated_minutes": 9,
+      "skills": [
+        "while-loops",
+        "arithmetic-math",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_027.json",
+      "sha256": "3a95a27c2b56f13e5df5aafed368757580f7f757cc46ccd636f0c49b44b9bf39"
+    },
+    {
+      "id": "elo_028",
+      "slug": "savings-goal-simulator",
+      "title": "Compound Savings Goal Simulator",
+      "elo": 677,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "while-loops",
+        "arithmetic-math",
+        "conditionals",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_028.json",
+      "sha256": "63ec5dd9cef12774fbcdbb53d8e934531f1f513b5e765440cd63f5b4f680980c"
+    },
+    {
+      "id": "elo_029",
+      "slug": "bracket-depth-scanner",
+      "title": "Nested Bracket Depth Scanner",
+      "elo": 687,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "for-loops",
+        "lists",
+        "list-methods",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_029.json",
+      "sha256": "b6fbc8d1cdd23d595f53cf2f932448500c41f76bdfe24e70da38a7735eca96e0"
+    },
+    {
+      "id": "elo_030",
+      "slug": "snake-camel-converter",
+      "title": "Identifier Case Converter",
+      "elo": 697,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "string-methods",
+        "for-loops",
+        "conditionals",
+        "lists"
+      ],
+      "path": "packs/b1/elo_030.json",
+      "sha256": "b226e855a02db6b0c0ea85cc4c19b920b8ae5c333630455ba5774066aa89c045"
+    },
+    {
+      "id": "elo_031",
+      "slug": "trimmed-mean-calculator",
+      "title": "Trimmed Mean & Outlier Filter",
+      "elo": 707,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "lists",
+        "slicing",
+        "arithmetic-math",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_031.json",
+      "sha256": "8f8a2034993cb4e027ac276b8b5acedb25a10a80b499e47eadd2762d9848e4b9"
+    },
+    {
+      "id": "elo_032",
+      "slug": "inventory-restock-planner",
+      "title": "Inventory Restock Planner",
+      "elo": 718,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "lists",
+        "tuples",
+        "for-loops",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_032.json",
+      "sha256": "658bc2f8da75894a0d37651a0737a732fc5a88a496f5450d9289b2241d09c1c2"
+    },
+    {
+      "id": "elo_033",
+      "slug": "moving-average-smoother",
+      "title": "Sliding Window Moving Average",
+      "elo": 728,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "lists",
+        "for-loops",
+        "slicing",
+        "arithmetic-math"
+      ],
+      "path": "packs/b1/elo_033.json",
+      "sha256": "7651eaa40c25669c213a60a9789a49650497b244a94f10976de794e86744dcd7"
+    },
+    {
+      "id": "elo_034",
+      "slug": "dedupe-preserve-order",
+      "title": "Case-Insensitive Tag Deduplicator",
+      "elo": 738,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "lists",
+        "list-methods",
+        "string-methods",
+        "for-loops"
+      ],
+      "path": "packs/b1/elo_034.json",
+      "sha256": "69fe5aa1b28c1296ea0aeae274398cbaf66d43cb8cf8e94e53c84618a1e2afb8"
+    },
+    {
+      "id": "elo_035",
+      "slug": "interval-overlap-merger",
+      "title": "Schedule Interval Merger",
+      "elo": 748,
+      "mode": "build",
+      "estimated_minutes": 11,
+      "skills": [
+        "lists",
+        "tuples",
+        "for-loops",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_035.json",
+      "sha256": "ac2fb3775a16f4612804bacb37f9bb7f0cb90611bf580c6d7ab0ecd7e06a5c67"
+    },
+    {
+      "id": "elo_036",
+      "slug": "leaderboard-rank-assigner",
+      "title": "Competition Rank Assigner",
+      "elo": 759,
+      "mode": "build",
+      "estimated_minutes": 11,
+      "skills": [
+        "lists",
+        "tuples",
+        "for-loops",
+        "conditionals"
+      ],
+      "path": "packs/b1/elo_036.json",
+      "sha256": "3aee300daa6a0dd00b1d6b5005acf98f56285a1b1b250b8b2dd84ded6511c339"
+    },
+    {
+      "id": "elo_037",
+      "slug": "matrix-grid-transposer",
+      "title": "Rectangular Matrix Transposer & Sums",
+      "elo": 769,
+      "mode": "build",
+      "estimated_minutes": 11,
+      "skills": [
+        "lists",
+        "for-loops",
+        "arithmetic-math",
+        "input-validation"
+      ],
+      "path": "packs/b1/elo_037.json",
+      "sha256": "14c4052d3b7b21847a67243d75c4960630e72623b338ebb15f4b620c9acd53f9"
+    },
+    {
+      "id": "elo_038",
+      "slug": "chunk-paginator-slice",
+      "title": "List Slice Paginator",
+      "elo": 779,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "lists",
+        "slicing",
+        "arithmetic-math",
+        "boolean-logic"
+      ],
+      "path": "packs/b1/elo_038.json",
+      "sha256": "20abe388a03a53f35c428a6859726d8e2e31442e6587c115494eecf132350712"
+    },
+    {
+      "id": "elo_039",
+      "slug": "rle-list-decompressor",
+      "title": "Bounded Run-Length Decompressor",
+      "elo": 789,
+      "mode": "build",
+      "estimated_minutes": 11,
+      "skills": [
+        "lists",
+        "list-methods",
+        "tuples",
+        "for-loops"
+      ],
+      "path": "packs/b1/elo_039.json",
+      "sha256": "a62cecbe85a7fde57d6e69f8164762bcc37269bbe9fe08ef868b0832e1bedf35"
+    },
+    {
+      "id": "elo_040",
+      "slug": "expense-split-ledger",
+      "title": "Group Expense Split Ledger",
+      "elo": 799,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "lists",
+        "tuples",
+        "for-loops",
+        "arithmetic-math"
+      ],
+      "path": "packs/b1/elo_040.json",
+      "sha256": "14c59b7d6203730c0465dd76318e9f61bd2bbcc91e9802d3d02e5b3838ae5f5d"
+    },
+    {
+      "id": "elo_041",
+      "slug": "safe-temperature-converter",
+      "title": "Safe Temperature Converter",
+      "elo": 800,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "try-except",
+        "custom-exceptions",
+        "input-validation",
+        "conditionals"
+      ],
+      "path": "packs/b2/elo_041.json",
+      "sha256": "2047ac6a0282d6642fba2295792dc9251119b95ccbe8bf22e04cb823ab3d34c8"
+    },
+    {
+      "id": "elo_042",
+      "slug": "safe-budget-splitter",
+      "title": "Safe Budget Splitter",
+      "elo": 810,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "custom-exceptions",
+        "input-validation",
+        "dictionaries",
+        "arithmetic-math"
+      ],
+      "path": "packs/b2/elo_042.json",
+      "sha256": "d29b6f952c834a520b7bf92f3407285d183fb7f17bb75e35954e1c6fd6c03daf"
+    },
+    {
+      "id": "elo_043",
+      "slug": "sensor-reading-cleaner",
+      "title": "Debug Sensor Reading Cleaner",
+      "elo": 820,
+      "mode": "debug",
+      "estimated_minutes": 12,
+      "skills": [
+        "try-except",
+        "input-validation",
+        "dictionaries",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_043.json",
+      "sha256": "b2f730f801ef481be0aee281606972c6bb7d46af021cbd5d61094216b91f31be"
+    },
+    {
+      "id": "elo_044",
+      "slug": "retry-backoff-simulator",
+      "title": "Retry Backoff Simulator",
+      "elo": 831,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "try-except",
+        "custom-exceptions",
+        "input-validation",
+        "while-loops"
+      ],
+      "path": "packs/b2/elo_044.json",
+      "sha256": "0a1578adf48e33eafc121ceea3eb77e180284ad1458f02eb58d2b530889d3196"
+    },
+    {
+      "id": "elo_045",
+      "slug": "config-parser-strict",
+      "title": "Strict Typed Config Parser",
+      "elo": 841,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "custom-exceptions",
+        "dictionaries",
+        "string-methods",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_045.json",
+      "sha256": "4995871b43531f28981155777dfba3cb13a56f8c3c2ed68a5c00382cfe0e6e25"
+    },
+    {
+      "id": "elo_046",
+      "slug": "invoice-line-validator",
+      "title": "Debug Invoice Line Validator",
+      "elo": 851,
+      "mode": "debug",
+      "estimated_minutes": 12,
+      "skills": [
+        "try-except",
+        "custom-exceptions",
+        "input-validation",
+        "arithmetic-math"
+      ],
+      "path": "packs/b2/elo_046.json",
+      "sha256": "b8e835bdfe025b56e6486c5355b7c77ddca30f6664c8ff40465761d0684b1bb5"
+    },
+    {
+      "id": "elo_047",
+      "slug": "safe-fraction-reducer",
+      "title": "Safe Fraction Reducer",
+      "elo": 861,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "custom-exceptions",
+        "input-validation",
+        "tuples",
+        "arithmetic-math"
+      ],
+      "path": "packs/b2/elo_047.json",
+      "sha256": "287518284cd85d6c20bb7dc11269ad9859796a93e14466a851feef9ba85d6928"
+    },
+    {
+      "id": "elo_048",
+      "slug": "bank-ledger-processor",
+      "title": "Bank Ledger Processor",
+      "elo": 872,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "custom-exceptions",
+        "dictionaries",
+        "try-except",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_048.json",
+      "sha256": "cea4562c0df200a23bad1259ce3079cbf47204bffdd7c733d0f4bacee7971562"
+    },
+    {
+      "id": "elo_049",
+      "slug": "grade-curve-validator",
+      "title": "Grade Curve Validator",
+      "elo": 882,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "custom-exceptions",
+        "dictionaries",
+        "arithmetic-math",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_049.json",
+      "sha256": "31dc3771d1d05d0002980a83535c6d37831f90199e2e42e6bd96177132e25e15"
+    },
+    {
+      "id": "elo_050",
+      "slug": "env-flag-resolver",
+      "title": "Debug Environment Flag Resolver",
+      "elo": 892,
+      "mode": "debug",
+      "estimated_minutes": 12,
+      "skills": [
+        "try-except",
+        "dictionaries",
+        "input-validation",
+        "string-methods"
+      ],
+      "path": "packs/b2/elo_050.json",
+      "sha256": "7d6e4ebead1f6d667ec2598b78174a0e4232b1104e7341886740a2befcb4b239"
+    },
+    {
+      "id": "elo_051",
+      "slug": "warehouse-restock-order-planner",
+      "title": "Warehouse Inventory Restock Planner",
+      "elo": 902,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "dictionaries",
+        "defaultdict-counter",
+        "input-validation",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b2/elo_051.json",
+      "sha256": "15993da922c1174721048a8069150839b6dd160d8c6ca2d1d2595ae15c7aacda"
+    },
+    {
+      "id": "elo_052",
+      "slug": "tag-cooccurrence-matrix",
+      "title": "Tag Co-occurrence Matrix & Top Pairs",
+      "elo": 913,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "defaultdict-counter",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b2/elo_052.json",
+      "sha256": "75e180f32c71d909c676503337e0a36e00f6e2986e279beb1b36ca554b8f5d93"
+    },
+    {
+      "id": "elo_053",
+      "slug": "access-permission-auditor",
+      "title": "Debug RBAC Permission Auditor",
+      "elo": 923,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "edge-case-testing",
+        "functions-scope"
+      ],
+      "path": "packs/b2/elo_053.json",
+      "sha256": "bdf81160d18dc65c61074269c5254be4b2532fb2cf36f8d30a34db36fb804b96"
+    },
+    {
+      "id": "elo_054",
+      "slug": "anagram-cluster-ranker",
+      "title": "Anagram Cluster Ranker",
+      "elo": 933,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "defaultdict-counter",
+        "dictionaries",
+        "sorting-key-functions",
+        "string-methods"
+      ],
+      "path": "packs/b2/elo_054.json",
+      "sha256": "e805897774e364a6f337519a15e93443d4bbea03d371c8e07bc354ca5e04f6a7"
+    },
+    {
+      "id": "elo_055",
+      "slug": "shopping-cart-reconciler",
+      "title": "Shopping Cart Merger & Coupon Engine",
+      "elo": 943,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "dict-comprehension",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_055.json",
+      "sha256": "847b68540b2191cb4b02eb5363098e273ed5e5a5128401324d7aad02c54f5369"
+    },
+    {
+      "id": "elo_056",
+      "slug": "course-prerequisite-checker",
+      "title": "Debug Course Prerequisite Checker",
+      "elo": 954,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "set-comprehension",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_056.json",
+      "sha256": "ea325c583fe8b3c19f57d3290dc22dd51b7891a6c14a6fcf3e410cb51c95e578"
+    },
+    {
+      "id": "elo_057",
+      "slug": "vote-tally-ranked",
+      "title": "Instant-Runoff Ranked Vote Tally",
+      "elo": 964,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "defaultdict-counter",
+        "while-loops"
+      ],
+      "path": "packs/b2/elo_057.json",
+      "sha256": "813e021c481fbfd7c8206a60f2b624d140859c5a1dfa79d67f5a4dd767945bbe"
+    },
+    {
+      "id": "elo_058",
+      "slug": "nested-dict-diff",
+      "title": "Nested Dictionary Diff Engine",
+      "elo": 974,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "functions-scope",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_058.json",
+      "sha256": "de0f9652173c589deb7955bf401f37617d5fffaa72ea72ee2b3022de76167a8a"
+    },
+    {
+      "id": "elo_059",
+      "slug": "inverted-search-index",
+      "title": "Boolean Inverted Search Index",
+      "elo": 984,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "defaultdict-counter",
+        "string-methods"
+      ],
+      "path": "packs/b2/elo_059.json",
+      "sha256": "009a291baed575b3f53aded168efe76d4868cc25dd8050b849b4de8431ca5f53"
+    },
+    {
+      "id": "elo_060",
+      "slug": "social-mutual-recommender",
+      "title": "Debug Social Mutual-Friend Recommender",
+      "elo": 995,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "dictionaries",
+        "sets",
+        "defaultdict-counter",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b2/elo_060.json",
+      "sha256": "00405fe4d45ae3e81e23edc9fe13b196b8682dee7367eacdaf968a2130e79c90"
+    },
+    {
+      "id": "elo_061",
+      "slug": "business-day-scheduler",
+      "title": "Business Day Date Scheduler",
+      "elo": 1005,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "stdlib-datetime",
+        "sets",
+        "input-validation",
+        "while-loops"
+      ],
+      "path": "packs/b2/elo_061.json",
+      "sha256": "1239298737de37471dab0260fedd09d638a41e166c75c0f110509a5ec75f59d9"
+    },
+    {
+      "id": "elo_062",
+      "slug": "meeting-overlap-merger",
+      "title": "Meeting Schedule Merger & Gap Finder",
+      "elo": 1015,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "stdlib-datetime",
+        "sorting-key-functions",
+        "tuples",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_062.json",
+      "sha256": "b9fa113eedbd04e2af12b8e5f908fd4739b6702d193e6ec5fe75b3c00bf4a3c9"
+    },
+    {
+      "id": "elo_063",
+      "slug": "sla-breach-analyzer",
+      "title": "Debug Support SLA Breach Analyzer",
+      "elo": 1025,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "stdlib-datetime",
+        "stdlib-statistics",
+        "dictionaries",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_063.json",
+      "sha256": "f99f4da6ee38c2c46fc5707e2384a5b1b3f90fa8edfbfc2c64feadadccf3fb2c"
+    },
+    {
+      "id": "elo_064",
+      "slug": "metric-anomaly-detector",
+      "title": "Z-Score Metric Anomaly Detector",
+      "elo": 1036,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "stdlib-statistics",
+        "input-validation",
+        "dictionaries",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_064.json",
+      "sha256": "f55466779c6a55664bdecf307c1ed51a7a81f6f2dbb2a041083c8c523a10ec74"
+    },
+    {
+      "id": "elo_065",
+      "slug": "seeded-tournament-bracket",
+      "title": "Deterministic Tournament Bracket Seeder",
+      "elo": 1046,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "stdlib-random",
+        "lists",
+        "input-validation",
+        "tuples"
+      ],
+      "path": "packs/b2/elo_065.json",
+      "sha256": "32a91a5ef428d51378977e5dc490fd75fbfb98e17ee66f0b43035c8ca564cb3d"
+    },
+    {
+      "id": "elo_066",
+      "slug": "streak-session-grouper",
+      "title": "Debug Activity Streak & Session Grouper",
+      "elo": 1056,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "stdlib-itertools",
+        "stdlib-datetime",
+        "dictionaries",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_066.json",
+      "sha256": "d910a0d85b7adbbf650946f0313336243f88cfd06bbdd4a76a9ace4523276d03"
+    },
+    {
+      "id": "elo_067",
+      "slug": "weighted-ab-bucketer",
+      "title": "Weighted A/B Experiment Bucketer",
+      "elo": 1066,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "stdlib-random",
+        "stdlib-itertools",
+        "dictionaries",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_067.json",
+      "sha256": "75dcd561a27d5a4bec7c97b158fa06c8cb6c67e5e64e85f2b3fbcd6f58614763"
+    },
+    {
+      "id": "elo_068",
+      "slug": "rolling-window-stats",
+      "title": "Rolling Window Time-Series Stats",
+      "elo": 1077,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "stdlib-statistics",
+        "stdlib-itertools",
+        "input-validation",
+        "lists"
+      ],
+      "path": "packs/b2/elo_068.json",
+      "sha256": "d3c75a39453bce2d69db8bf8ee1d40c3bafe1f46484e34f5ceaaa5fdb6579b40"
+    },
+    {
+      "id": "elo_069",
+      "slug": "shift-rotation-generator",
+      "title": "Fair On-Call Shift Rotation Generator",
+      "elo": 1087,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "stdlib-itertools",
+        "stdlib-datetime",
+        "sets",
+        "custom-exceptions"
+      ],
+      "path": "packs/b2/elo_069.json",
+      "sha256": "e093e16d2493024d861c4305066384128f2d3e03b17bf75a05e891c29bf58272"
+    },
+    {
+      "id": "elo_070",
+      "slug": "subscription-proration-calc",
+      "title": "Debug SaaS Subscription Proration Calculator",
+      "elo": 1097,
+      "mode": "debug",
+      "estimated_minutes": 16,
+      "skills": [
+        "stdlib-datetime",
+        "arithmetic-math",
+        "input-validation",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_070.json",
+      "sha256": "bd736035615678faf03f296f34a95790daf73529240ed5cea8687457146a478a"
+    },
+    {
+      "id": "elo_071",
+      "slug": "test-case-matrix-builder",
+      "title": "Parametric Test Case Matrix Builder",
+      "elo": 1107,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "unit-testing",
+        "stdlib-itertools",
+        "dictionaries",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_071.json",
+      "sha256": "afabf57facffc0fbbe2a75a92d9d79751f49a9cf0872323bca3fc8540670f1bf"
+    },
+    {
+      "id": "elo_072",
+      "slug": "assertion-diff-reporter",
+      "title": "Structured Assertion Diff Helper",
+      "elo": 1117,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "unit-testing",
+        "edge-case-testing",
+        "dictionaries",
+        "functions-scope"
+      ],
+      "path": "packs/b2/elo_072.json",
+      "sha256": "6c7a9895b45b11c3eaf127ff6b50e0165a881c7b44fff239923191d9a2acd596"
+    },
+    {
+      "id": "elo_073",
+      "slug": "rate-limiter-window",
+      "title": "Debug Sliding-Window Rate Limiter",
+      "elo": 1128,
+      "mode": "debug",
+      "estimated_minutes": 16,
+      "skills": [
+        "stdlib-datetime",
+        "dictionaries",
+        "unit-testing",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_073.json",
+      "sha256": "56b781a9fdfe8a150c6449a2a405e13f12fef6e8e41bf143d9f5ac66ccc1e7f1"
+    },
+    {
+      "id": "elo_074",
+      "slug": "flaky-test-triager",
+      "title": "CI Flaky Test Triager",
+      "elo": 1138,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "unit-testing",
+        "defaultdict-counter",
+        "stdlib-statistics",
+        "dictionaries"
+      ],
+      "path": "packs/b2/elo_074.json",
+      "sha256": "ed51fa9860ae33505dcc7161cee16e4cd27531fa93583b437343802539edba93"
+    },
+    {
+      "id": "elo_075",
+      "slug": "schema-contract-validator",
+      "title": "Declarative Payload Schema Validator",
+      "elo": 1148,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "custom-exceptions",
+        "dictionaries",
+        "sets",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_075.json",
+      "sha256": "ed8800f9a61a36b92dfd084bf76fd0ce878ef66881cfe6e2d99d2342d88fb976"
+    },
+    {
+      "id": "elo_076",
+      "slug": "expense-report-auditor",
+      "title": "Debug Corporate Expense Report Auditor",
+      "elo": 1158,
+      "mode": "debug",
+      "estimated_minutes": 16,
+      "skills": [
+        "stdlib-datetime",
+        "defaultdict-counter",
+        "custom-exceptions",
+        "edge-case-testing"
+      ],
+      "path": "packs/b2/elo_076.json",
+      "sha256": "8ae04f4e84084714cef85750bf51f49184438e63d60ff9d5d21e9aa069b938ff"
+    },
+    {
+      "id": "elo_077",
+      "slug": "mutation-score-evaluator",
+      "title": "Unit Test Mutation Score Evaluator",
+      "elo": 1169,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "unit-testing",
+        "dictionaries",
+        "sets",
+        "input-validation"
+      ],
+      "path": "packs/b2/elo_077.json",
+      "sha256": "75c47138ceaef18dc3c4e9e347c0f6c83b2f9afc0e67c516eb60097db2233743"
+    },
+    {
+      "id": "elo_078",
+      "slug": "mock-clock-cron-runner",
+      "title": "Deterministic Mock-Clock Job Runner",
+      "elo": 1179,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "stdlib-datetime",
+        "try-except",
+        "unit-testing",
+        "dictionaries"
+      ],
+      "path": "packs/b2/elo_078.json",
+      "sha256": "60c1a2a0088da9f734741484651ca62c1b55d9c35fa65b2c88048ddfb86441bd"
+    },
+    {
+      "id": "elo_079",
+      "slug": "cohort-retention-matrix",
+      "title": "Weekly Cohort Retention Matrix",
+      "elo": 1189,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "stdlib-datetime",
+        "dictionaries",
+        "sets",
+        "defaultdict-counter"
+      ],
+      "path": "packs/b2/elo_079.json",
+      "sha256": "3eaf7a9aa55e129751cb89e139cd9d793381fc263a20dab34b59d0a3d1f37a22"
+    },
+    {
+      "id": "elo_080",
+      "slug": "circuit-breaker-monitor",
+      "title": "Debug Circuit Breaker State Machine",
+      "elo": 1199,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "stdlib-datetime",
+        "try-except",
+        "custom-exceptions",
+        "unit-testing"
+      ],
+      "path": "packs/b2/elo_080.json",
+      "sha256": "a07e77b0818d31292ef9d8585cb743f3e365611411f0ce521638356bb8cb4794"
+    },
+    {
+      "id": "elo_081",
+      "slug": "log-severity-summarizer",
+      "title": "Log Severity Summarizer",
+      "elo": 1200,
+      "mode": "build",
+      "estimated_minutes": 10,
+      "skills": [
+        "file-io",
+        "pathlib",
+        "dictionaries",
+        "input-validation"
+      ],
+      "path": "packs/b3/elo_081.json",
+      "sha256": "10a02832ab16c00d223f77a2bf1a0583f8c68ab720a8e025a3e6aa398c726d99"
+    },
+    {
+      "id": "elo_082",
+      "slug": "csv-gradebook-normalizer",
+      "title": "CSV Gradebook Normalizer",
+      "elo": 1210,
+      "mode": "debug",
+      "estimated_minutes": 10,
+      "skills": [
+        "csv-io",
+        "file-io",
+        "list-comprehension",
+        "try-except"
+      ],
+      "path": "packs/b3/elo_082.json",
+      "sha256": "4b19551f84c6000f44b41196633cfdb68cbcb8c349a7ea91f270757cd3f0cce5"
+    },
+    {
+      "id": "elo_083",
+      "slug": "json-config-merger",
+      "title": "Deep JSON Config Merger",
+      "elo": 1220,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "json-io",
+        "file-io",
+        "pathlib",
+        "dictionaries"
+      ],
+      "path": "packs/b3/elo_083.json",
+      "sha256": "931f99c16b833e6c46aeb76416a13cd3ffcd79821e407be7f84568910ad086a6"
+    },
+    {
+      "id": "elo_084",
+      "slug": "env-file-parser",
+      "title": "Dotenv Configuration Parser",
+      "elo": 1231,
+      "mode": "debug",
+      "estimated_minutes": 12,
+      "skills": [
+        "file-io",
+        "string-methods",
+        "regex-matching",
+        "dictionaries"
+      ],
+      "path": "packs/b3/elo_084.json",
+      "sha256": "10e6496553123377896a5f558251cc1d72339107f7252eab12c014184d20cfcf"
+    },
+    {
+      "id": "elo_085",
+      "slug": "inventory-reorder-planner",
+      "title": "Warehouse Reorder Planner",
+      "elo": 1241,
+      "mode": "build",
+      "estimated_minutes": 11,
+      "skills": [
+        "csv-io",
+        "dict-comprehension",
+        "list-comprehension",
+        "arithmetic-math"
+      ],
+      "path": "packs/b3/elo_085.json",
+      "sha256": "7125a8a33daa7ebf38d46e84c6596db97cf2dc10f194956e9a65cbc2b4622e51"
+    },
+    {
+      "id": "elo_086",
+      "slug": "directory-extension-auditor",
+      "title": "Directory Extension Auditor",
+      "elo": 1251,
+      "mode": "debug",
+      "estimated_minutes": 11,
+      "skills": [
+        "pathlib",
+        "file-io",
+        "dict-comprehension",
+        "sets"
+      ],
+      "path": "packs/b3/elo_086.json",
+      "sha256": "3319a0aa1cd82677d7c5994d34baff3db7ede6f67577ed7892d6b08229e1ecb8"
+    },
+    {
+      "id": "elo_087",
+      "slug": "regex-email-domain-indexer",
+      "title": "Email Domain Indexer",
+      "elo": 1261,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "regex-groups",
+        "file-io",
+        "dict-comprehension",
+        "set-comprehension"
+      ],
+      "path": "packs/b3/elo_087.json",
+      "sha256": "0745eb07fa22a2fb8f8375c75e8f05c9caa684ac173e8e4a76e9e8f2602e0905"
+    },
+    {
+      "id": "elo_088",
+      "slug": "jsonl-event-compactor",
+      "title": "JSONL Event Stream Compactor",
+      "elo": 1272,
+      "mode": "debug",
+      "estimated_minutes": 12,
+      "skills": [
+        "json-io",
+        "file-io",
+        "dictionaries",
+        "try-except"
+      ],
+      "path": "packs/b3/elo_088.json",
+      "sha256": "c2784a57a65c981c8ae84d922db62080e75194f8b0b9bd9f274c4fb2136a3563"
+    },
+    {
+      "id": "elo_089",
+      "slug": "csv-dialect-transcoder",
+      "title": "CSV Dialect & Header Transcoder",
+      "elo": 1282,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "csv-io",
+        "regex-substitution",
+        "file-io",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_089.json",
+      "sha256": "7d241859b20d4d5063186a805404a434cab469894510fa4c05f1db0ba187e336"
+    },
+    {
+      "id": "elo_090",
+      "slug": "markdown-link-extractor",
+      "title": "Markdown Link & Image Extractor",
+      "elo": 1292,
+      "mode": "debug",
+      "estimated_minutes": 13,
+      "skills": [
+        "regex-groups",
+        "regex-substitution",
+        "file-io",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_090.json",
+      "sha256": "29b536011c3c47c2786adb94328a72af992a59f393a3a36914f94064f91decc5"
+    },
+    {
+      "id": "elo_091",
+      "slug": "phone-number-canonicalizer",
+      "title": "North American Phone Canonicalizer",
+      "elo": 1302,
+      "mode": "build",
+      "estimated_minutes": 12,
+      "skills": [
+        "regex-groups",
+        "regex-matching",
+        "file-io",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_091.json",
+      "sha256": "38175ff8dc33b8e8cddc3820e2812ac488c586baaa634a7a6519133f799afb1e"
+    },
+    {
+      "id": "elo_092",
+      "slug": "csv-ledger-reconciler",
+      "title": "Bank vs Book Ledger Reconciler",
+      "elo": 1313,
+      "mode": "debug",
+      "estimated_minutes": 13,
+      "skills": [
+        "csv-io",
+        "dictionaries",
+        "defaultdict-counter",
+        "arithmetic-math"
+      ],
+      "path": "packs/b3/elo_092.json",
+      "sha256": "29fab210bb68a932f49d1ce092bc1167837dec0e6c2c71ad27ef80045b3a12d8"
+    },
+    {
+      "id": "elo_093",
+      "slug": "template-placeholder-renderer",
+      "title": "Nested JSON Template Renderer",
+      "elo": 1323,
+      "mode": "build",
+      "estimated_minutes": 13,
+      "skills": [
+        "regex-substitution",
+        "regex-groups",
+        "json-io",
+        "file-io"
+      ],
+      "path": "packs/b3/elo_093.json",
+      "sha256": "85dd650a0e1447bb0e4e7c0d42f0c0801b5a45e1b673c388119b441f56db4284"
+    },
+    {
+      "id": "elo_094",
+      "slug": "regex-semver-sorter",
+      "title": "Semantic Version Parser & Sorter",
+      "elo": 1333,
+      "mode": "debug",
+      "estimated_minutes": 13,
+      "skills": [
+        "regex-groups",
+        "sorting-key-functions",
+        "tuples",
+        "input-validation"
+      ],
+      "path": "packs/b3/elo_094.json",
+      "sha256": "eab97eb4f4203f4760ee9122d9fccd18d4b099834db6f28491e135adccd085cf"
+    },
+    {
+      "id": "elo_095",
+      "slug": "nested-json-flattener",
+      "title": "Nested JSON Flattener & Pattern Filter",
+      "elo": 1343,
+      "mode": "build",
+      "estimated_minutes": 13,
+      "skills": [
+        "json-io",
+        "regex-matching",
+        "dict-comprehension",
+        "file-io"
+      ],
+      "path": "packs/b3/elo_095.json",
+      "sha256": "2fe5b93f6b58ff9b70461aea4b7145cbe447f2ae262918fdf0671f32a889c081"
+    },
+    {
+      "id": "elo_096",
+      "slug": "ini-section-migrator",
+      "title": "INI Configuration Section Migrator",
+      "elo": 1354,
+      "mode": "debug",
+      "estimated_minutes": 13,
+      "skills": [
+        "file-io",
+        "regex-matching",
+        "dictionaries",
+        "input-validation"
+      ],
+      "path": "packs/b3/elo_096.json",
+      "sha256": "683d2f8b16cf5d228e692ce5273ba95617a4e477147bf0eb9450ea311f2c6162"
+    },
+    {
+      "id": "elo_097",
+      "slug": "matrix-comprehension-analytics",
+      "title": "Sensor Matrix Anomaly Analytics",
+      "elo": 1364,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "csv-io",
+        "list-comprehension",
+        "dict-comprehension",
+        "set-comprehension"
+      ],
+      "path": "packs/b3/elo_097.json",
+      "sha256": "e9a1f3484947028469dd723088ad0cba1f17a3a4f913bb03ed451302026106bd"
+    },
+    {
+      "id": "elo_098",
+      "slug": "pii-log-redactor",
+      "title": "PII Log File Redactor",
+      "elo": 1374,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "regex-substitution",
+        "regex-groups",
+        "file-io",
+        "dictionaries"
+      ],
+      "path": "packs/b3/elo_098.json",
+      "sha256": "0176535aa6661d2bb1267486760f920acf4329caacd3c994985bd06e31026fde"
+    },
+    {
+      "id": "elo_099",
+      "slug": "atomic-file-backup-rotator",
+      "title": "Content-Aware Backup Rotator",
+      "elo": 1384,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "pathlib",
+        "file-io",
+        "regex-matching",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b3/elo_099.json",
+      "sha256": "316ee6f52dc16f827f07a37ac7a4db0eb2e7f363ba8963fa71081d9efc05893c"
+    },
+    {
+      "id": "elo_100",
+      "slug": "tag-cooccurrence-builder",
+      "title": "Article Tag Co-occurrence Analyzer",
+      "elo": 1394,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "json-io",
+        "set-comprehension",
+        "dict-comprehension",
+        "stdlib-itertools"
+      ],
+      "path": "packs/b3/elo_100.json",
+      "sha256": "bf55f7328b9dcc992d2ec37467d594a1dca409ed095c2216fd255796e82f73cc"
+    },
+    {
+      "id": "elo_101",
+      "slug": "apache-access-log-analyzer",
+      "title": "Apache Combined Access Log Analyzer",
+      "elo": 1405,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "regex-groups",
+        "file-io",
+        "defaultdict-counter",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b3/elo_101.json",
+      "sha256": "6581cecd21fd0400f8fc6b007b2dde347d3a90558c992f61e1bb3422179a8e9a"
+    },
+    {
+      "id": "elo_102",
+      "slug": "csv-pivot-aggregator",
+      "title": "CSV Pivot Table Aggregator",
+      "elo": 1415,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "csv-io",
+        "dictionaries",
+        "dict-comprehension",
+        "input-validation"
+      ],
+      "path": "packs/b3/elo_102.json",
+      "sha256": "fc3dd745f4543a83cf6c2911aeced2287e2163bdc23e08e32d7a8d1c1866af61"
+    },
+    {
+      "id": "elo_103",
+      "slug": "changelog-release-parser",
+      "title": "Keep-a-Changelog Release Parser",
+      "elo": 1425,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "regex-groups",
+        "file-io",
+        "dictionaries",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_103.json",
+      "sha256": "cb76b1802e96a81616eb4f7468da920080ad6fe1ad0feb094eb2996bb14a62de"
+    },
+    {
+      "id": "elo_104",
+      "slug": "json-schema-lite-validator",
+      "title": "Lightweight JSON Record Validator",
+      "elo": 1435,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "json-io",
+        "regex-matching",
+        "dictionaries",
+        "boolean-logic"
+      ],
+      "path": "packs/b3/elo_104.json",
+      "sha256": "9bfb87a150d4d521d2b0a16179ef41dbc19b995585ff9159b6bd959a70b4e509"
+    },
+    {
+      "id": "elo_105",
+      "slug": "gitignore-pattern-matcher",
+      "title": "Gitignore Rule Engine",
+      "elo": 1446,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "file-io",
+        "pathlib",
+        "regex-matching",
+        "regex-substitution"
+      ],
+      "path": "packs/b3/elo_105.json",
+      "sha256": "16a1242a8ba1eb79dae35cd7073824b5575e35441be06263ae05a2d2fbc445a8"
+    },
+    {
+      "id": "elo_106",
+      "slug": "subtitle-srt-shifter",
+      "title": "SRT Subtitle Timestamp Shifter",
+      "elo": 1456,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "regex-groups",
+        "file-io",
+        "arithmetic-math",
+        "string-methods"
+      ],
+      "path": "packs/b3/elo_106.json",
+      "sha256": "bcb62d6bb0da27b80ff4e73a125d50eeb0bdd7411b4033e0deeb0a36d51a4f83"
+    },
+    {
+      "id": "elo_107",
+      "slug": "dependency-lock-differ",
+      "title": "Python Requirements Diff Tool",
+      "elo": 1466,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "regex-groups",
+        "file-io",
+        "dict-comprehension",
+        "set-comprehension"
+      ],
+      "path": "packs/b3/elo_107.json",
+      "sha256": "2b9c6b30d8270454da51f60c6efa7e1b42da30d463f38da9661636dc40e70f42"
+    },
+    {
+      "id": "elo_108",
+      "slug": "csv-streaming-deduplicator",
+      "title": "Composite-Key CSV Deduplicator",
+      "elo": 1476,
+      "mode": "debug",
+      "estimated_minutes": 14,
+      "skills": [
+        "csv-io",
+        "file-io",
+        "dictionaries",
+        "tuples"
+      ],
+      "path": "packs/b3/elo_108.json",
+      "sha256": "1b5f6a0bd0eaa462b77a54d76eb9e1215cc86debb18efcc0062d456d9ee8bca6"
+    },
+    {
+      "id": "elo_109",
+      "slug": "json-patch-applier",
+      "title": "RFC 6902 JSON Patch Applier",
+      "elo": 1487,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "json-io",
+        "dictionaries",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b3/elo_109.json",
+      "sha256": "dab36dbfcdde85552834c3b08411403622b04d5cd166464c21e566c10f22f1ed"
+    },
+    {
+      "id": "elo_110",
+      "slug": "regex-sql-param-extractor",
+      "title": "SQL Named Parameter Extractor",
+      "elo": 1497,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "regex-substitution",
+        "regex-groups",
+        "regex-matching",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_110.json",
+      "sha256": "20750fde9eb6ef8089d0d9e8263b1dc42aae0d7d8f5c1a8858966b9b9935758c"
+    },
+    {
+      "id": "elo_111",
+      "slug": "cron-expression-expander",
+      "title": "Five-Field Cron Expression Expander",
+      "elo": 1507,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "regex-matching",
+        "set-comprehension",
+        "dict-comprehension",
+        "input-validation"
+      ],
+      "path": "packs/b3/elo_111.json",
+      "sha256": "ac91a46c31f5223a9f4af83dd7e06c2297111281cf499f1d4850efb2872f79d2"
+    },
+    {
+      "id": "elo_112",
+      "slug": "multi-csv-inner-joiner",
+      "title": "Relational CSV Inner & Left Joiner",
+      "elo": 1517,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "csv-io",
+        "dictionaries",
+        "list-comprehension",
+        "file-io"
+      ],
+      "path": "packs/b3/elo_112.json",
+      "sha256": "5bc1ceedfc2099101c4f883a769fb657efe9407d19375772e55ea130562de5d7"
+    },
+    {
+      "id": "elo_113",
+      "slug": "markdown-frontmatter-indexer",
+      "title": "Markdown Frontmatter Search Indexer",
+      "elo": 1527,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "pathlib",
+        "regex-groups",
+        "json-io",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b3/elo_113.json",
+      "sha256": "f1ef0074d7f2e14ca0d6fdcaab2b6bb5c2963ac771b42127f2b071b355e9d137"
+    },
+    {
+      "id": "elo_114",
+      "slug": "regex-url-query-normalizer",
+      "title": "URL & Query Parameter Canonicalizer",
+      "elo": 1538,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "regex-groups",
+        "regex-substitution",
+        "list-comprehension",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b3/elo_114.json",
+      "sha256": "6e5fabc4057ecbacc45b1f4344f94bb629543db503ecba9b889552633e3728b2"
+    },
+    {
+      "id": "elo_115",
+      "slug": "structured-log-sessionizer",
+      "title": "Multi-File User Event Sessionizer",
+      "elo": 1548,
+      "mode": "build",
+      "estimated_minutes": 17,
+      "skills": [
+        "pathlib",
+        "json-io",
+        "stdlib-datetime",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b3/elo_115.json",
+      "sha256": "76ae41012811d8d3ebf51a4390fdc9ad79d3f598ff37eea9026aac4f90c2ea2c"
+    },
+    {
+      "id": "elo_116",
+      "slug": "json-reference-resolver",
+      "title": "Local JSON $ref Pointer Resolver",
+      "elo": 1558,
+      "mode": "debug",
+      "estimated_minutes": 16,
+      "skills": [
+        "json-io",
+        "dictionaries",
+        "sets",
+        "lists"
+      ],
+      "path": "packs/b3/elo_116.json",
+      "sha256": "0107510e7581d2492ee17ba583e070ae3b2b029f512b24ebf45aa4103a8548cb"
+    },
+    {
+      "id": "elo_117",
+      "slug": "regex-invoice-line-parser",
+      "title": "Plain-Text Invoice Auditor",
+      "elo": 1568,
+      "mode": "build",
+      "estimated_minutes": 17,
+      "skills": [
+        "regex-groups",
+        "file-io",
+        "arithmetic-math",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_117.json",
+      "sha256": "5f19d51173958ec9039004d04376b85a593c63b4773d761a6e2f7e9cdcf05912"
+    },
+    {
+      "id": "elo_118",
+      "slug": "pathlib-duplicate-file-finder",
+      "title": "SHA-256 Duplicate File Finder",
+      "elo": 1579,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "pathlib",
+        "file-io",
+        "dictionaries",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_118.json",
+      "sha256": "7e0ef8a55e36eeacade34b6bb99535116bae53a6e2896b06d4912c8c66751e9f"
+    },
+    {
+      "id": "elo_119",
+      "slug": "csv-time-series-resampler",
+      "title": "CSV Time-Series Bucket Resampler",
+      "elo": 1589,
+      "mode": "build",
+      "estimated_minutes": 17,
+      "skills": [
+        "csv-io",
+        "stdlib-datetime",
+        "dict-comprehension",
+        "list-comprehension"
+      ],
+      "path": "packs/b3/elo_119.json",
+      "sha256": "4b99abcdc0752df2317180d580a89f339cbb97c2fee320f03fc93143649fea66"
+    },
+    {
+      "id": "elo_120",
+      "slug": "regex-bibtex-bibliography-parser",
+      "title": "BibTeX Bibliography Entry Parser",
+      "elo": 1599,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "regex-groups",
+        "regex-substitution",
+        "file-io",
+        "dictionaries"
+      ],
+      "path": "packs/b3/elo_120.json",
+      "sha256": "1aacfbe9048f52ac603d47d41495ac19449adc007944e4b54efb284096c55a49"
+    },
+    {
+      "id": "elo_121",
+      "slug": "thermostat-controller",
+      "title": "Smart Thermostat Controller with Hysteresis",
+      "elo": 1600,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "classes-oop",
+        "properties-descriptors",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_121.json",
+      "sha256": "9d1d1773d312ca966651f14b72de253f35284aea905b35b7ec6c47e1d007624e"
+    },
+    {
+      "id": "elo_122",
+      "slug": "bank-vault-ledger",
+      "title": "Fix VaultAccount Ledger Bugs",
+      "elo": 1610,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "classes-oop",
+        "custom-exceptions",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_122.json",
+      "sha256": "7cc699a3322509a638e0731885c88ef70f156136658dcbda9d176433d05f8111"
+    },
+    {
+      "id": "elo_123",
+      "slug": "fraction-vector-ops",
+      "title": "Fix Vector2D Dunder Method Bugs",
+      "elo": 1620,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "classes-oop",
+        "dunder-methods",
+        "arithmetic-math"
+      ],
+      "path": "packs/b4/elo_123.json",
+      "sha256": "5539bfee74694a543ef77d2666a735136c7b86bcd2188981fe23265292f2b617"
+    },
+    {
+      "id": "elo_124",
+      "slug": "inventory-sku-catalog",
+      "title": "Dataclass SKU Catalog with Bulk Tier Pricing",
+      "elo": 1631,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "dataclasses",
+        "dunder-methods",
+        "input-validation",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b4/elo_124.json",
+      "sha256": "a2523e9072207924835f518434b93ff409064eee1fa0e49290f19544a9e09dd8"
+    },
+    {
+      "id": "elo_125",
+      "slug": "library-loan-tracker",
+      "title": "Fix Library Polymorphic Loan Tracker",
+      "elo": 1641,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "inheritance-polymorphism",
+        "classes-oop",
+        "lists"
+      ],
+      "path": "packs/b4/elo_125.json",
+      "sha256": "a23dbba890cb4525449f43151e581237bab22d745c1fadd4882d1e38b3b123f9"
+    },
+    {
+      "id": "elo_126",
+      "slug": "temperature-range-descriptor",
+      "title": "BoundedNumber Descriptor and Lockable SensorConfig",
+      "elo": 1651,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "properties-descriptors",
+        "classes-oop",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_126.json",
+      "sha256": "5fd22bfed7c6710fd3e1b687b31a6a6e43a57cb3330a8035307aaef815d3527e"
+    },
+    {
+      "id": "elo_127",
+      "slug": "polygon-geometry-hierarchy",
+      "title": "Fix Polygon Geometry Class Hierarchy",
+      "elo": 1661,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "inheritance-polymorphism",
+        "properties-descriptors",
+        "arithmetic-math"
+      ],
+      "path": "packs/b4/elo_127.json",
+      "sha256": "169108cfb2a81012233b2bd3d0742be0d4e68fcd10e7db13f589a827dd44b2db"
+    },
+    {
+      "id": "elo_128",
+      "slug": "version-semver-comparator",
+      "title": "Fix Semantic Version Comparator and Bumper",
+      "elo": 1672,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "classes-oop",
+        "dunder-methods",
+        "regex-groups"
+      ],
+      "path": "packs/b4/elo_128.json",
+      "sha256": "6fbefe293e96c141c3f8ec19092b08deef42c0eaf8181038fce3c299459da972"
+    },
+    {
+      "id": "elo_129",
+      "slug": "interval-schedule-merger",
+      "title": "Interval Schedule Merger and Free-Gap Finder",
+      "elo": 1682,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "dataclasses",
+        "dunder-methods",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b4/elo_129.json",
+      "sha256": "bc3c07516f5329d00550cdc1be527c5d5a53781b092c4d1a34919cb2adb7e95a"
+    },
+    {
+      "id": "elo_130",
+      "slug": "parking-garage-ticketing",
+      "title": "Fix Polymorphic Parking Garage Ticketing",
+      "elo": 1692,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "inheritance-polymorphism",
+        "classes-oop",
+        "conditionals"
+      ],
+      "path": "packs/b4/elo_130.json",
+      "sha256": "922f1c4ed652a556a18222cbb4528ad8bbff1c769fd9c9c15ae5a5ff8a32ae7c"
+    },
+    {
+      "id": "elo_131",
+      "slug": "log-stream-window-generator",
+      "title": "Streaming Error Burst Detector Generator",
+      "elo": 1702,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "generators",
+        "sliding-window",
+        "stacks-queues"
+      ],
+      "path": "packs/b4/elo_131.json",
+      "sha256": "d9c35458eeb150fa62bf7d06fa18ad3bfaa3f65bbf335fc4efd41e9f6e4161f3"
+    },
+    {
+      "id": "elo_132",
+      "slug": "paginated-cursor-iterator",
+      "title": "Fix CursorPaginator Custom Iterator",
+      "elo": 1713,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "iterators",
+        "classes-oop",
+        "sets"
+      ],
+      "path": "packs/b4/elo_132.json",
+      "sha256": "d3c64ee66a9944c4bbe41a1c72887698be87cd5fd55fb493f2dadb037da7663a"
+    },
+    {
+      "id": "elo_133",
+      "slug": "chunked-csv-row-generator",
+      "title": "Fix Chunked Row Validator Generator",
+      "elo": 1723,
+      "mode": "debug",
+      "estimated_minutes": 15,
+      "skills": [
+        "generators",
+        "dictionaries",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_133.json",
+      "sha256": "29eedbc13d343c938d3af0571862bb4d645df92b300f2f9e9850e483580f90b6"
+    },
+    {
+      "id": "elo_134",
+      "slug": "transactional-dict-context",
+      "title": "Nested Transactional Key-Value Store Context Manager",
+      "elo": 1733,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "context-managers",
+        "classes-oop",
+        "dictionaries"
+      ],
+      "path": "packs/b4/elo_134.json",
+      "sha256": "33caa26141e813fc101f208fe7b2584248f8388c9f52b4e1879892a384ecd8af"
+    },
+    {
+      "id": "elo_135",
+      "slug": "merged-sorted-stream-iter",
+      "title": "Fix K-Way Lazy Sorted Stream Merger",
+      "elo": 1743,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "generators",
+        "heaps-priority-queue",
+        "iterators"
+      ],
+      "path": "packs/b4/elo_135.json",
+      "sha256": "80e3a45e7f58fa3cd2909aa0440def2b5a219a539a64c99ce1284fe6272deec8"
+    },
+    {
+      "id": "elo_136",
+      "slug": "coroutine-running-stats-gen",
+      "title": "Stateful Sliding-Window Metric Stream",
+      "elo": 1754,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "generators",
+        "sliding-window",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_136.json",
+      "sha256": "1c4a4c447c15978d0cf499a142f41f1b4498b84ce5cc303522553cb67be1320d"
+    },
+    {
+      "id": "elo_137",
+      "slug": "temp-workspace-context",
+      "title": "Fix AtomicFileWriter Context Manager",
+      "elo": 1764,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "context-managers",
+        "file-io",
+        "pathlib"
+      ],
+      "path": "packs/b4/elo_137.json",
+      "sha256": "8488d19db426b3e44d08cf67120e49bf2af7e5c84595a5e79657952f18cb5519"
+    },
+    {
+      "id": "elo_138",
+      "slug": "tree-preorder-yield-from",
+      "title": "Fix Lazy Tree Path Generator with yield from",
+      "elo": 1774,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "generators",
+        "trees",
+        "classes-oop"
+      ],
+      "path": "packs/b4/elo_138.json",
+      "sha256": "ff3389ce26bdda803f1e71d3f8fec3420cc3b8814f741bb12930d31a012a11b7"
+    },
+    {
+      "id": "elo_139",
+      "slug": "rate-limited-token-generator",
+      "title": "Deterministic Token-Bucket Stream Simulator",
+      "elo": 1784,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "generators",
+        "classes-oop",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_139.json",
+      "sha256": "c9d55229a341851575b4162b4e15e1e604fb79e104c93291b7d9dcc6af9d1408"
+    },
+    {
+      "id": "elo_140",
+      "slug": "reentrant-lock-guard-context",
+      "title": "Fix ResourcePool Checkout Context Manager",
+      "elo": 1794,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "context-managers",
+        "classes-oop",
+        "stacks-queues"
+      ],
+      "path": "packs/b4/elo_140.json",
+      "sha256": "1212caf8c37d5e2a6591a2812cc985efe470eb6a0ed012f5b28dfbf164d74627"
+    },
+    {
+      "id": "elo_141",
+      "slug": "retry-backoff-decorator",
+      "title": "Parameterized Retry Decorator with Injectable Backoff",
+      "elo": 1805,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "decorators",
+        "functions-scope",
+        "try-except"
+      ],
+      "path": "packs/b4/elo_141.json",
+      "sha256": "c97368e99eeaa765e12bef6caf308ed2ec5706444e3fa66b4de8a773d256f946"
+    },
+    {
+      "id": "elo_142",
+      "slug": "ttl-lru-cache-decorator",
+      "title": "Fix TTL + LRU Cache Decorator",
+      "elo": 1815,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "decorators",
+        "memoization",
+        "hash-maps"
+      ],
+      "path": "packs/b4/elo_142.json",
+      "sha256": "8fa6e9b035a014ad4aa44e33f97bb90fe3d72ee6e1798a868644b5522354c9ce"
+    },
+    {
+      "id": "elo_143",
+      "slug": "type-enforced-call-decorator",
+      "title": "Fix Runtime Type-Checking Decorator",
+      "elo": 1825,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "decorators",
+        "type-annotations",
+        "functions-scope"
+      ],
+      "path": "packs/b4/elo_143.json",
+      "sha256": "0387c7ae099ea920437428b907fb0c2e998b56dd3d49abbaeb15dcd635128a84"
+    },
+    {
+      "id": "elo_144",
+      "slug": "circuit-breaker-decorator",
+      "title": "Stateful CircuitBreaker Class Decorator",
+      "elo": 1835,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "decorators",
+        "classes-oop",
+        "custom-exceptions"
+      ],
+      "path": "packs/b4/elo_144.json",
+      "sha256": "1ce24d5270f0a006f13b01095cbc12c802bc2e8c6f0013cb2ffd62270cec3523"
+    },
+    {
+      "id": "elo_145",
+      "slug": "event-bus-hook-decorator",
+      "title": "Fix Priority EventBus Decorator Registry",
+      "elo": 1846,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "decorators",
+        "classes-oop",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b4/elo_145.json",
+      "sha256": "81bf71c575b2444576b5b43821b4eda284fa3e3d68af5985f7c11c779b0d12ef"
+    },
+    {
+      "id": "elo_146",
+      "slug": "validated-field-descriptor",
+      "title": "Composable ValidatedField Descriptor with Freeze",
+      "elo": 1856,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "properties-descriptors",
+        "classes-oop",
+        "input-validation"
+      ],
+      "path": "packs/b4/elo_146.json",
+      "sha256": "30444499bc046c701cb6aaf5c5069e1ebfe6fe91256b8178eacc70fd28753fe6"
+    },
+    {
+      "id": "elo_147",
+      "slug": "call-quota-rate-decorator",
+      "title": "Fix Per-Key Sliding-Window Rate Limiter Decorator",
+      "elo": 1866,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "decorators",
+        "sliding-window",
+        "custom-exceptions"
+      ],
+      "path": "packs/b4/elo_147.json",
+      "sha256": "523826d98ccc02685a68ab5f48fa868256b74d48e54c8c370981e57a75977983"
+    },
+    {
+      "id": "elo_148",
+      "slug": "memoize-method-descriptor",
+      "title": "Fix Resettable CachedProperty Descriptor",
+      "elo": 1876,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "properties-descriptors",
+        "decorators",
+        "memoization"
+      ],
+      "path": "packs/b4/elo_148.json",
+      "sha256": "a2f5a85841287ec776a82e83e9109be6e60e433d5fc40585fce1d0a295c3bf9b"
+    },
+    {
+      "id": "elo_149",
+      "slug": "middleware-pipeline-decorator",
+      "title": "Composable Middleware Pipeline with Before/After/Around Hooks",
+      "elo": 1887,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "decorators",
+        "classes-oop",
+        "functions-scope"
+      ],
+      "path": "packs/b4/elo_149.json",
+      "sha256": "596a673e88b5a75b2dcd8dba85299a700d2137ebdd810fe85ba2a7383d4cce85"
+    },
+    {
+      "id": "elo_150",
+      "slug": "deprecation-audit-decorator",
+      "title": "Fix Deprecation Audit Decorator",
+      "elo": 1897,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "decorators",
+        "classes-oop",
+        "functions-scope"
+      ],
+      "path": "packs/b4/elo_150.json",
+      "sha256": "0a2984f487a7230f0e8e8aec6a832827f61df3b98ddc42fe8f27a32e5b74eabf"
+    },
+    {
+      "id": "elo_151",
+      "slug": "cli-task-queue-runner",
+      "title": "JSON-Backed Task Queue CLI with Subcommands",
+      "elo": 1907,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "argparse-cli",
+        "json-io",
+        "pathlib"
+      ],
+      "path": "packs/b4/elo_151.json",
+      "sha256": "a6750230106085cd6d4c9aff772fa2624fe954a20f4c07e109c888669776c328"
+    },
+    {
+      "id": "elo_152",
+      "slug": "cli-csv-query-tool",
+      "title": "Fix CSV Query CLI Filter, Sort, and Limit Bugs",
+      "elo": 1917,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "argparse-cli",
+        "csv-io",
+        "sorting-key-functions"
+      ],
+      "path": "packs/b4/elo_152.json",
+      "sha256": "fece6f87f2a924168e487abc03673185b9b79fc5648d4dfc6d091a319eafde6f"
+    },
+    {
+      "id": "elo_153",
+      "slug": "cli-config-merger-app",
+      "title": "Fix Layered CLI Config Merger",
+      "elo": 1928,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "argparse-cli",
+        "dictionaries",
+        "json-io"
+      ],
+      "path": "packs/b4/elo_153.json",
+      "sha256": "2b3da5b2f8faa77207f999a93dcef90e00bb4930e12d5514f2249ecd08a330f9"
+    },
+    {
+      "id": "elo_154",
+      "slug": "cli-log-analyzer-subcommands",
+      "title": "Streaming Log Analyzer CLI with Subcommands",
+      "elo": 1938,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "argparse-cli",
+        "generators",
+        "defaultdict-counter"
+      ],
+      "path": "packs/b4/elo_154.json",
+      "sha256": "5d610d42e999edbfcbd648c2895f753ec03e5c455eb265ea0aedbb4f5a7a7a21"
+    },
+    {
+      "id": "elo_155",
+      "slug": "cli-plugin-command-router",
+      "title": "Fix Decorator-Based CLI Plugin Router",
+      "elo": 1948,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "argparse-cli",
+        "decorators",
+        "classes-oop"
+      ],
+      "path": "packs/b4/elo_155.json",
+      "sha256": "4ad99fc9518d6f949de3a8d89da5be01d1e2aef3433b40ad2dfb6e14b5b37f92"
+    },
+    {
+      "id": "elo_156",
+      "slug": "cli-dir-sync-planner",
+      "title": "Directory Sync Planner CLI with Ignore Globs",
+      "elo": 1958,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "argparse-cli",
+        "pathlib",
+        "file-io"
+      ],
+      "path": "packs/b4/elo_156.json",
+      "sha256": "52996495cd55a544e4a5fe3cea25fc00794e4483ff5b5eb30f26e5fc3e9b900a"
+    },
+    {
+      "id": "elo_157",
+      "slug": "cli-env-template-renderer",
+      "title": "Fix Template Renderer CLI with Env Files and Strict Mode",
+      "elo": 1969,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "argparse-cli",
+        "regex-substitution",
+        "file-io"
+      ],
+      "path": "packs/b4/elo_157.json",
+      "sha256": "7ba9e81f5ae5672ca55fa20f0c79257eadd2bb26c12d06ac1607ddd0ee2c9c10"
+    },
+    {
+      "id": "elo_158",
+      "slug": "cli-markdown-toc-builder",
+      "title": "Fix Markdown TOC Extractor CLI",
+      "elo": 1979,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "argparse-cli",
+        "generators",
+        "regex-groups"
+      ],
+      "path": "packs/b4/elo_158.json",
+      "sha256": "3f1ec0336585752cc9466538cb6a142b6426f4f1d1182355f586cdf04ed3245e"
+    },
+    {
+      "id": "elo_159",
+      "slug": "cli-dependency-task-scheduler",
+      "title": "DAG Task Scheduler CLI with Parallel Waves and Target Filtering",
+      "elo": 1989,
+      "mode": "build",
+      "estimated_minutes": 25,
+      "skills": [
+        "argparse-cli",
+        "graph-algorithms",
+        "json-io"
+      ],
+      "path": "packs/b4/elo_159.json",
+      "sha256": "69d8caca8a932ab1c1220c67314e5d848c7f65f3e1a33e220d6cd60bda4a85cb"
+    },
+    {
+      "id": "elo_160",
+      "slug": "cli-workflow-state-machine",
+      "title": "Fix Guarded Workflow State Machine & CLI Runner",
+      "elo": 1999,
+      "mode": "debug",
+      "estimated_minutes": 25,
+      "skills": [
+        "classes-oop",
+        "decorators",
+        "argparse-cli",
+        "json-io"
+      ],
+      "path": "packs/b4/elo_160.json",
+      "sha256": "1f2618639f91de1a2574364461620e8f4872376ce57c77f7c9f6cda969a080b1"
+    },
+    {
+      "id": "elo_161",
+      "slug": "anagram-bucket-merger",
+      "title": "Canonical Anagram Bucket Merger",
+      "elo": 2000,
+      "mode": "build",
+      "estimated_minutes": 14,
+      "skills": [
+        "hash-maps",
+        "string-methods",
+        "sorting-key-functions",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_161.json",
+      "sha256": "e581ad210478fa73dcc44e4cb04fed0cd2bd82500de916bf1af6e65449090751"
+    },
+    {
+      "id": "elo_162",
+      "slug": "subarray-target-sum-spans",
+      "title": "Prefix-Sum Target Subarray Analyzer",
+      "elo": 2013,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "hash-maps",
+        "defaultdict-counter",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_162.json",
+      "sha256": "cadbb48cfcc3779f0611d7273d79bb6f8a8726b16c6d886825d26cec1724adc7"
+    },
+    {
+      "id": "elo_163",
+      "slug": "lru-cache-ttl-eviction",
+      "title": "Debug TTL-Aware LRU Cache",
+      "elo": 2026,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "hash-maps",
+        "classes-oop",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_163.json",
+      "sha256": "0958bb18f95616f1e1cf366be6ffe61493f8a73e23226cfb7de2f83a1d6955b0"
+    },
+    {
+      "id": "elo_164",
+      "slug": "two-sum-weighted-pairs",
+      "title": "Extend Pair Sum to Deduplicated K-Sum with Tolerance",
+      "elo": 2038,
+      "mode": "extend",
+      "estimated_minutes": 18,
+      "skills": [
+        "two-pointers",
+        "sorting-key-functions",
+        "backtracking",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_164.json",
+      "sha256": "5f90c8aef22b690fee90c4cdd4255dff1392f48d7753eceb059c7e9adcbd9049"
+    },
+    {
+      "id": "elo_165",
+      "slug": "trapping-rainwater-terraces",
+      "title": "Two-Pointer Rainwater Basin Analyzer",
+      "elo": 2051,
+      "mode": "build",
+      "estimated_minutes": 16,
+      "skills": [
+        "two-pointers",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_165.json",
+      "sha256": "fa89347c4e58fe3e53cb8b43dc1d3eb2d3123def8e7a7d26e3a7f2025d8259a0"
+    },
+    {
+      "id": "elo_166",
+      "slug": "container-max-span-optimizer",
+      "title": "Constrained Container Area Optimizer",
+      "elo": 2064,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "two-pointers",
+        "arithmetic-math",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_166.json",
+      "sha256": "7c358dc9138cd6b16e611e77bc40b334c0942ff59944119b481836126a9d588c"
+    },
+    {
+      "id": "elo_167",
+      "slug": "three-way-partition-ledger",
+      "title": "Debug Three-Way Partition & Range Compaction",
+      "elo": 2077,
+      "mode": "debug",
+      "estimated_minutes": 16,
+      "skills": [
+        "two-pointers",
+        "lists",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_167.json",
+      "sha256": "ef72e30db45abd0152de053c8114dd89693de20fe4f560a77bdd2297b02f5622"
+    },
+    {
+      "id": "elo_168",
+      "slug": "isomorphic-pattern-matcher",
+      "title": "Extend Isomorphic Checker to Word-Pattern Bijection Mapper",
+      "elo": 2090,
+      "mode": "extend",
+      "estimated_minutes": 15,
+      "skills": [
+        "hash-maps",
+        "string-methods",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_168.json",
+      "sha256": "1a1675eed63381f0d068eb2ef7ed73c2079e40c1dd25c8caac4012bbd1517634"
+    },
+    {
+      "id": "elo_169",
+      "slug": "longest-consecutive-run-tracker",
+      "title": "O(n) Longest Arithmetic-Step Run Finder",
+      "elo": 2103,
+      "mode": "build",
+      "estimated_minutes": 15,
+      "skills": [
+        "hash-maps",
+        "sets",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_169.json",
+      "sha256": "2307cfae67cd96a9187fe49243ac5c1c68ff3fe4558e30b3ce96ebe9845ac3c4"
+    },
+    {
+      "id": "elo_170",
+      "slug": "interval-intersection-merger",
+      "title": "Two-Pointer Schedule Union & Intersection Engine",
+      "elo": 2115,
+      "mode": "build",
+      "estimated_minutes": 17,
+      "skills": [
+        "two-pointers",
+        "sorting-key-functions",
+        "tuples",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_170.json",
+      "sha256": "f42e6307e6613c649114e540e0f1981ed131f2cce5aed3dafa9b80462bfb8cf3"
+    },
+    {
+      "id": "elo_171",
+      "slug": "min-window-substring-scanner",
+      "title": "Debug Minimum Window Substring Scanner",
+      "elo": 2128,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "sliding-window",
+        "hash-maps",
+        "defaultdict-counter",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_171.json",
+      "sha256": "1bb43c256863e2e782d8680689601c0fc8ae13b58fe8b88c4f1bc1b8cf2646d4"
+    },
+    {
+      "id": "elo_172",
+      "slug": "k-distinct-window-analyzer",
+      "title": "Extend At-Most-K Distinct Window to Exact-K Substring Counter",
+      "elo": 2141,
+      "mode": "extend",
+      "estimated_minutes": 18,
+      "skills": [
+        "sliding-window",
+        "hash-maps",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_172.json",
+      "sha256": "e223abea11974c8d24605cc692e0b622fd84b366dd270f4e1cba6030734c9f67"
+    },
+    {
+      "id": "elo_173",
+      "slug": "sliding-window-monotonic-extrema",
+      "title": "O(n) Monotonic Deque Volatility Scanner",
+      "elo": 2154,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "sliding-window",
+        "stacks-queues",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_173.json",
+      "sha256": "69014266bb520fd5f15b9d0d0981f599e6eaa8f3934d7987364948c24d203877"
+    },
+    {
+      "id": "elo_174",
+      "slug": "character-replacement-budget",
+      "title": "Longest Repeating Substring with Locked Indices",
+      "elo": 2167,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "sliding-window",
+        "hash-maps",
+        "sets",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_174.json",
+      "sha256": "37d6d7abc32b80b94e6da84658cbbf53e5086fc9e6e15e87ac75972acd009307"
+    },
+    {
+      "id": "elo_175",
+      "slug": "monotonic-histogram-rect",
+      "title": "Debug Monotonic Stack Histogram Rectangle Analyzer",
+      "elo": 2179,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "stacks-queues",
+        "lists",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_175.json",
+      "sha256": "1fd8f6e46d7669a5b7ee44dc2c26766763c2fc40fb5ec7873101933470b4b3a9"
+    },
+    {
+      "id": "elo_176",
+      "slug": "bracket-linter-with-recovery",
+      "title": "Extend Bracket Validator to String-Aware Source Linter",
+      "elo": 2192,
+      "mode": "extend",
+      "estimated_minutes": 18,
+      "skills": [
+        "stacks-queues",
+        "string-methods",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_176.json",
+      "sha256": "792e19b6cb2a861fead266c8a3e75ab6c9338a93aff14267be89e2f4d11aff5f"
+    },
+    {
+      "id": "elo_177",
+      "slug": "rpn-expression-evaluator",
+      "title": "Variable-Aware Reverse Polish Notation Evaluator",
+      "elo": 2205,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "stacks-queues",
+        "dictionaries",
+        "custom-exceptions",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_177.json",
+      "sha256": "18879bb98f8c0ccfe60129fca026b6a5e9a83dfab07257f919ee32c66a7a8ad0"
+    },
+    {
+      "id": "elo_178",
+      "slug": "task-cooldown-scheduler",
+      "title": "CPU Task Scheduler with Cooldown & Plan Synthesis",
+      "elo": 2218,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "heaps-priority-queue",
+        "stacks-queues",
+        "hash-maps",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_178.json",
+      "sha256": "3621d2f99b100b7cda30fb82ea4045b970a67bdd2f1004fa66a28fb739b98c8d"
+    },
+    {
+      "id": "elo_179",
+      "slug": "circular-ring-buffer-queue",
+      "title": "Debug Overwrite-Capable Circular Ring Buffer",
+      "elo": 2231,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "stacks-queues",
+        "classes-oop",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_179.json",
+      "sha256": "6a0e3cf19e656ad71e8c6c7fcf571db8b890c81007c359ed1db3b3aa5f7bc41a"
+    },
+    {
+      "id": "elo_180",
+      "slug": "daily-temperature-warmer-spans",
+      "title": "Extend Next-Warmer-Day Stack to Circular & Threshold Mode",
+      "elo": 2244,
+      "mode": "extend",
+      "estimated_minutes": 18,
+      "skills": [
+        "stacks-queues",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_180.json",
+      "sha256": "90b6af3e6a4dabb3e544d36279d549879fb98b20adcade5fc3cc23dc24e3469e"
+    },
+    {
+      "id": "elo_181",
+      "slug": "bst-validator-and-kth-query",
+      "title": "BST Validator, K-th Order Statistic & Range Sum",
+      "elo": 2256,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "trees",
+        "bfs-dfs",
+        "classes-oop",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_181.json",
+      "sha256": "93b1ddc3a4978804072a40181ed33666da570d60f1f3d06637e4d73ec64ab0ec"
+    },
+    {
+      "id": "elo_182",
+      "slug": "tree-codec-level-serializer",
+      "title": "Binary Tree Codec & Diameter/Depth Inspector",
+      "elo": 2269,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "trees",
+        "bfs-dfs",
+        "classes-oop",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_182.json",
+      "sha256": "bcae748866eda5ae9884d8458177e097e368f37c7e797025d4fa689c75cadce6"
+    },
+    {
+      "id": "elo_183",
+      "slug": "lca-and-path-distance-tree",
+      "title": "Debug Lowest Common Ancestor & Node Distance Finder",
+      "elo": 2282,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "trees",
+        "bfs-dfs",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_183.json",
+      "sha256": "aa70898f468ebc52eb9bc8c47ab97d049355b4a6789fc0f0f38f09de688763ef"
+    },
+    {
+      "id": "elo_184",
+      "slug": "trie-prefix-autocomplete",
+      "title": "Extend Prefix Trie with Weighted Autocomplete & Wildcard Search",
+      "elo": 2295,
+      "mode": "extend",
+      "estimated_minutes": 22,
+      "skills": [
+        "trees",
+        "hash-maps",
+        "backtracking",
+        "classes-oop"
+      ],
+      "path": "packs/b5/elo_184.json",
+      "sha256": "a9ba5f53bd119f87634fc1d8e23d100a736da93fdfd8f38d8d426982facd93b0"
+    },
+    {
+      "id": "elo_185",
+      "slug": "rotated-array-search-suite",
+      "title": "Binary Search Suite for Rotated & Duplicate Arrays",
+      "elo": 2308,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "binary-search",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_185.json",
+      "sha256": "7c6e0d3466b38804c4da907c8cf0ef7c458756f7f7953656b41d946a27ef8f36"
+    },
+    {
+      "id": "elo_186",
+      "slug": "capacity-ship-binary-search",
+      "title": "Binary Search on Answer: Cargo Ship Capacity Planner",
+      "elo": 2321,
+      "mode": "build",
+      "estimated_minutes": 18,
+      "skills": [
+        "binary-search",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_186.json",
+      "sha256": "20b3b38535bda4a52de30ce8046a39f59c4126bc16e03f932d9c05446697cdf9"
+    },
+    {
+      "id": "elo_187",
+      "slug": "streaming-median-dual-heaps",
+      "title": "Debug Dual-Heap Streaming Median Tracker",
+      "elo": 2333,
+      "mode": "debug",
+      "estimated_minutes": 18,
+      "skills": [
+        "heaps-priority-queue",
+        "classes-oop",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_187.json",
+      "sha256": "7ff9e49688878bfbcc90ed5d2a16404c0fae78412a19a2d0337e04182d62568b"
+    },
+    {
+      "id": "elo_188",
+      "slug": "k-way-sorted-stream-merger",
+      "title": "Extend K-Way Sorted Merger with Deduplication, Reverse & Limit",
+      "elo": 2346,
+      "mode": "extend",
+      "estimated_minutes": 20,
+      "skills": [
+        "heaps-priority-queue",
+        "generators",
+        "iterators",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_188.json",
+      "sha256": "b09b0f4504fa31d5cb93bbfa20980431acbbe016a6530c9ec621dbab3ea0264b"
+    },
+    {
+      "id": "elo_189",
+      "slug": "topological-build-planner",
+      "title": "Kahn's Topological Build Planner & Parallel Waves",
+      "elo": 2359,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "graph-algorithms",
+        "heaps-priority-queue",
+        "bfs-dfs",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_189.json",
+      "sha256": "fef09f624a53ad6fd00ad4a0fb505f29d9d00e08ddfb8d27d998fc72aba50dba"
+    },
+    {
+      "id": "elo_190",
+      "slug": "grid-island-perimeter-mapper",
+      "title": "2D Grid Island Area, Perimeter & Distinct Shapes Mapper",
+      "elo": 2372,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "bfs-dfs",
+        "graph-algorithms",
+        "sets",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_190.json",
+      "sha256": "1d574dea6765d16251c9edcefa858a0ce0f051cd32faece193ad7ca25b27985d"
+    },
+    {
+      "id": "elo_191",
+      "slug": "dijkstra-shortest-path-router",
+      "title": "Debug Weighted Dijkstra Shortest-Path Router",
+      "elo": 2385,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "graph-algorithms",
+        "heaps-priority-queue",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_191.json",
+      "sha256": "d0e1ef1b8b3de4ea3eca378f21cc8fbc134718b04db3fa7ce5ee124d68467300"
+    },
+    {
+      "id": "elo_192",
+      "slug": "union-find-network-clusters",
+      "title": "Extend Union-Find with Cluster Queries & Kruskal MST Builder",
+      "elo": 2397,
+      "mode": "extend",
+      "estimated_minutes": 22,
+      "skills": [
+        "graph-algorithms",
+        "classes-oop",
+        "sorting-key-functions",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_192.json",
+      "sha256": "29e02a04747378b3805efbbaffb4d1146fad206c8f2094c455d608db5bfbbd7f"
+    },
+    {
+      "id": "elo_193",
+      "slug": "bipartite-conflict-partitioner",
+      "title": "Bipartite Conflict Partitioner & Odd-Cycle Witness",
+      "elo": 2410,
+      "mode": "build",
+      "estimated_minutes": 22,
+      "skills": [
+        "graph-algorithms",
+        "bfs-dfs",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_193.json",
+      "sha256": "2083c20d3524a205c4b2e9e407cb19adcba64b8b6d3ebfc11d58bf061bddebd4"
+    },
+    {
+      "id": "elo_194",
+      "slug": "coin-change-ways-and-plan",
+      "title": "Dual DP Coin Change: Minimum Plan & Combination Count",
+      "elo": 2423,
+      "mode": "build",
+      "estimated_minutes": 20,
+      "skills": [
+        "dynamic-programming",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_194.json",
+      "sha256": "f6ad9e6cc5b16841e7cc71a432fff8d0d77dc6c09327064e22cb1583fc849a7c"
+    },
+    {
+      "id": "elo_195",
+      "slug": "knapsack-budget-optimizer",
+      "title": "Debug 0/1 Knapsack Budget Optimizer with Item Reconstruction",
+      "elo": 2436,
+      "mode": "debug",
+      "estimated_minutes": 20,
+      "skills": [
+        "dynamic-programming",
+        "lists",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_195.json",
+      "sha256": "4774a7f1d8d5b296713ed4ac3ddb83540c4d3f5d5771367eace4470d0d31a3c0"
+    },
+    {
+      "id": "elo_196",
+      "slug": "longest-increasing-subseq-kit",
+      "title": "Extend LIS Length to Sequence Reconstruction & Total LIS Count",
+      "elo": 2449,
+      "mode": "extend",
+      "estimated_minutes": 24,
+      "skills": [
+        "dynamic-programming",
+        "binary-search",
+        "lists",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_196.json",
+      "sha256": "4deb81d29c1dc63cf325000723b9e616349a7face0bca07d878128a104a8815e"
+    },
+    {
+      "id": "elo_197",
+      "slug": "edit-distance-alignment-dp",
+      "title": "Weighted Edit Distance & Operation Trace Alignment",
+      "elo": 2462,
+      "mode": "build",
+      "estimated_minutes": 24,
+      "skills": [
+        "dynamic-programming",
+        "string-methods",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_197.json",
+      "sha256": "a1530d79190ec0e183bbcadc94e3b507cf6dca6ff81c7a4361744895932da510"
+    },
+    {
+      "id": "elo_198",
+      "slug": "word-break-segmented-paths",
+      "title": "Memoized Word Break Counter & Bounded Segmentation Enumerator",
+      "elo": 2474,
+      "mode": "build",
+      "estimated_minutes": 24,
+      "skills": [
+        "dynamic-programming",
+        "memoization",
+        "backtracking",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_198.json",
+      "sha256": "aaeb52e43a09e9da16a50f98a177a292f8d8abf4c130e13a1a6968589ceca11e"
+    },
+    {
+      "id": "elo_199",
+      "slug": "stock-cooldown-profit-dp",
+      "title": "Debug Stock Trading State-Machine DP with Cooldown & Fee",
+      "elo": 2487,
+      "mode": "debug",
+      "estimated_minutes": 22,
+      "skills": [
+        "dynamic-programming",
+        "lists",
+        "edge-case-testing"
+      ],
+      "path": "packs/b5/elo_199.json",
+      "sha256": "af4ced04d660ea5f6f9cf963a056a25db7beea01085ce144079f5fa26aa1e7cc"
+    },
+    {
+      "id": "elo_200",
+      "slug": "interval-weighted-job-scheduler",
+      "title": "Extend Weighted Job Scheduler with Reconstruction & Minimum Gap",
+      "elo": 2500,
+      "mode": "extend",
+      "estimated_minutes": 25,
+      "skills": [
+        "dynamic-programming",
+        "binary-search",
+        "sorting-key-functions",
+        "input-validation"
+      ],
+      "path": "packs/b5/elo_200.json",
+      "sha256": "f7f0337cbb31ce52e16bacda008f72407a9c61152e434341db4593b173bb5a2d"
+    }
+  ],
+  "files": {
+    "packs/b1/elo_001.json": "88ed75798b9118bfaf845082427a5c087aa1f441201c2144ab5f96b8b33b7cfc",
+    "packs/b1/elo_002.json": "a8e6c5509be1dcf1626aa598aecb461b3cf5f25c7a13a5936248d3f542c16f96",
+    "packs/b1/elo_003.json": "3715a83779f098417fc967f6bc97564e7024f2f5a513f90d1cb2659fb478d96d",
+    "packs/b1/elo_004.json": "d5c5e377d9076ec2ab414d003df6856a10cfa66f45add6d8c648ed538eed9a1a",
+    "packs/b1/elo_005.json": "13f1fad67ee760adbadc88c3d42b65891202c8432209fe058fe7df002c7ac125",
+    "packs/b1/elo_006.json": "43ca54d58ed1c7ad4734c882a05bb35b99c48a7d1954f01568d0523d9592a88f",
+    "packs/b1/elo_007.json": "074b6e9f49894a37cdc43e5c99941e0801a266e5e381bd1e24274416be54b641",
+    "packs/b1/elo_008.json": "f471badfb6ca6b094145d062e568a9c44bfd772317521863dde3285b1c434450",
+    "packs/b1/elo_009.json": "8811c8292b1b62d027a678a6185058c8121b966f620d5dfd7618983acdb265bb",
+    "packs/b1/elo_010.json": "57c9d35210d337808d14a613e177192fb9e748fd929930c5d3b28985e7268306",
+    "packs/b1/elo_011.json": "fc3e0b8921fafb8c55d11bcb19b7551c6499bed6df3b89925091366e4ad8f0a6",
+    "packs/b1/elo_012.json": "a739a8f5b0bcee76d11e3ddb8a3f806c0b2985ab6fc75dd6afc35e17da038976",
+    "packs/b1/elo_013.json": "9a824485ff682b1f9a9f8fddb35caf033be2dcaa171a1f0992bbfa7902dcfd1d",
+    "packs/b1/elo_014.json": "896dcc823b3d0c56728d1777f0ab47be755483b4229a93d7ad1e0f6ea650455a",
+    "packs/b1/elo_015.json": "3b1182ff7246b08b096caff2267e3beb986cc18adc0a856663d7df07760e7e3d",
+    "packs/b1/elo_016.json": "0e3dce38f5eb7b702885476c294cc20e75904a28f34777dffd1603608faa80ab",
+    "packs/b1/elo_017.json": "bc6058fd36397b7c9101707a6960c586816d6f57af70895a7132df918d77135b",
+    "packs/b1/elo_018.json": "85a40ae0abb5e0e8a992ac657ec52681ef45691657e968563994649f995365c3",
+    "packs/b1/elo_019.json": "7a88a9f5042910b89a7e1e8c55615549e3bab8e93a719a8ba751be58faed027c",
+    "packs/b1/elo_020.json": "7848de495a7e767363221732acea93353d7e5bcad1e4ad0bd987304a8d08823c",
+    "packs/b1/elo_021.json": "f662d3ecf82ad5005174c46412b8b22b8467e3b7fc8e5619f264bb07be488ca6",
+    "packs/b1/elo_022.json": "60d34238a78bb2af24e93f058efa750412655bdfa74d3071f11757c0996f419d",
+    "packs/b1/elo_023.json": "3e0fe7787e822b44908dacefb66d33557f16cc466bba56fbdbefdae60441ba84",
+    "packs/b1/elo_024.json": "0647bdf23e00282d2957c807960a28d9a5136d30261409c1e9e87933b01dc4d6",
+    "packs/b1/elo_025.json": "42ace88206cee95c216908f7d2f712729fa9d49a230b46142ef262dd2268d71b",
+    "packs/b1/elo_026.json": "49bae82d54022727aea7701f4b047d3032d8756d63031a4d928b2edd04cc38b7",
+    "packs/b1/elo_027.json": "3a95a27c2b56f13e5df5aafed368757580f7f757cc46ccd636f0c49b44b9bf39",
+    "packs/b1/elo_028.json": "63ec5dd9cef12774fbcdbb53d8e934531f1f513b5e765440cd63f5b4f680980c",
+    "packs/b1/elo_029.json": "b6fbc8d1cdd23d595f53cf2f932448500c41f76bdfe24e70da38a7735eca96e0",
+    "packs/b1/elo_030.json": "b226e855a02db6b0c0ea85cc4c19b920b8ae5c333630455ba5774066aa89c045",
+    "packs/b1/elo_031.json": "8f8a2034993cb4e027ac276b8b5acedb25a10a80b499e47eadd2762d9848e4b9",
+    "packs/b1/elo_032.json": "658bc2f8da75894a0d37651a0737a732fc5a88a496f5450d9289b2241d09c1c2",
+    "packs/b1/elo_033.json": "7651eaa40c25669c213a60a9789a49650497b244a94f10976de794e86744dcd7",
+    "packs/b1/elo_034.json": "69fe5aa1b28c1296ea0aeae274398cbaf66d43cb8cf8e94e53c84618a1e2afb8",
+    "packs/b1/elo_035.json": "ac2fb3775a16f4612804bacb37f9bb7f0cb90611bf580c6d7ab0ecd7e06a5c67",
+    "packs/b1/elo_036.json": "3aee300daa6a0dd00b1d6b5005acf98f56285a1b1b250b8b2dd84ded6511c339",
+    "packs/b1/elo_037.json": "14c4052d3b7b21847a67243d75c4960630e72623b338ebb15f4b620c9acd53f9",
+    "packs/b1/elo_038.json": "20abe388a03a53f35c428a6859726d8e2e31442e6587c115494eecf132350712",
+    "packs/b1/elo_039.json": "a62cecbe85a7fde57d6e69f8164762bcc37269bbe9fe08ef868b0832e1bedf35",
+    "packs/b1/elo_040.json": "14c59b7d6203730c0465dd76318e9f61bd2bbcc91e9802d3d02e5b3838ae5f5d",
+    "packs/b2/elo_041.json": "2047ac6a0282d6642fba2295792dc9251119b95ccbe8bf22e04cb823ab3d34c8",
+    "packs/b2/elo_042.json": "d29b6f952c834a520b7bf92f3407285d183fb7f17bb75e35954e1c6fd6c03daf",
+    "packs/b2/elo_043.json": "b2f730f801ef481be0aee281606972c6bb7d46af021cbd5d61094216b91f31be",
+    "packs/b2/elo_044.json": "0a1578adf48e33eafc121ceea3eb77e180284ad1458f02eb58d2b530889d3196",
+    "packs/b2/elo_045.json": "4995871b43531f28981155777dfba3cb13a56f8c3c2ed68a5c00382cfe0e6e25",
+    "packs/b2/elo_046.json": "b8e835bdfe025b56e6486c5355b7c77ddca30f6664c8ff40465761d0684b1bb5",
+    "packs/b2/elo_047.json": "287518284cd85d6c20bb7dc11269ad9859796a93e14466a851feef9ba85d6928",
+    "packs/b2/elo_048.json": "cea4562c0df200a23bad1259ce3079cbf47204bffdd7c733d0f4bacee7971562",
+    "packs/b2/elo_049.json": "31dc3771d1d05d0002980a83535c6d37831f90199e2e42e6bd96177132e25e15",
+    "packs/b2/elo_050.json": "7d6e4ebead1f6d667ec2598b78174a0e4232b1104e7341886740a2befcb4b239",
+    "packs/b2/elo_051.json": "15993da922c1174721048a8069150839b6dd160d8c6ca2d1d2595ae15c7aacda",
+    "packs/b2/elo_052.json": "75e180f32c71d909c676503337e0a36e00f6e2986e279beb1b36ca554b8f5d93",
+    "packs/b2/elo_053.json": "bdf81160d18dc65c61074269c5254be4b2532fb2cf36f8d30a34db36fb804b96",
+    "packs/b2/elo_054.json": "e805897774e364a6f337519a15e93443d4bbea03d371c8e07bc354ca5e04f6a7",
+    "packs/b2/elo_055.json": "847b68540b2191cb4b02eb5363098e273ed5e5a5128401324d7aad02c54f5369",
+    "packs/b2/elo_056.json": "ea325c583fe8b3c19f57d3290dc22dd51b7891a6c14a6fcf3e410cb51c95e578",
+    "packs/b2/elo_057.json": "813e021c481fbfd7c8206a60f2b624d140859c5a1dfa79d67f5a4dd767945bbe",
+    "packs/b2/elo_058.json": "de0f9652173c589deb7955bf401f37617d5fffaa72ea72ee2b3022de76167a8a",
+    "packs/b2/elo_059.json": "009a291baed575b3f53aded168efe76d4868cc25dd8050b849b4de8431ca5f53",
+    "packs/b2/elo_060.json": "00405fe4d45ae3e81e23edc9fe13b196b8682dee7367eacdaf968a2130e79c90",
+    "packs/b2/elo_061.json": "1239298737de37471dab0260fedd09d638a41e166c75c0f110509a5ec75f59d9",
+    "packs/b2/elo_062.json": "b9fa113eedbd04e2af12b8e5f908fd4739b6702d193e6ec5fe75b3c00bf4a3c9",
+    "packs/b2/elo_063.json": "f99f4da6ee38c2c46fc5707e2384a5b1b3f90fa8edfbfc2c64feadadccf3fb2c",
+    "packs/b2/elo_064.json": "f55466779c6a55664bdecf307c1ed51a7a81f6f2dbb2a041083c8c523a10ec74",
+    "packs/b2/elo_065.json": "32a91a5ef428d51378977e5dc490fd75fbfb98e17ee66f0b43035c8ca564cb3d",
+    "packs/b2/elo_066.json": "d910a0d85b7adbbf650946f0313336243f88cfd06bbdd4a76a9ace4523276d03",
+    "packs/b2/elo_067.json": "75dcd561a27d5a4bec7c97b158fa06c8cb6c67e5e64e85f2b3fbcd6f58614763",
+    "packs/b2/elo_068.json": "d3c75a39453bce2d69db8bf8ee1d40c3bafe1f46484e34f5ceaaa5fdb6579b40",
+    "packs/b2/elo_069.json": "e093e16d2493024d861c4305066384128f2d3e03b17bf75a05e891c29bf58272",
+    "packs/b2/elo_070.json": "bd736035615678faf03f296f34a95790daf73529240ed5cea8687457146a478a",
+    "packs/b2/elo_071.json": "afabf57facffc0fbbe2a75a92d9d79751f49a9cf0872323bca3fc8540670f1bf",
+    "packs/b2/elo_072.json": "6c7a9895b45b11c3eaf127ff6b50e0165a881c7b44fff239923191d9a2acd596",
+    "packs/b2/elo_073.json": "56b781a9fdfe8a150c6449a2a405e13f12fef6e8e41bf143d9f5ac66ccc1e7f1",
+    "packs/b2/elo_074.json": "ed51fa9860ae33505dcc7161cee16e4cd27531fa93583b437343802539edba93",
+    "packs/b2/elo_075.json": "ed8800f9a61a36b92dfd084bf76fd0ce878ef66881cfe6e2d99d2342d88fb976",
+    "packs/b2/elo_076.json": "8ae04f4e84084714cef85750bf51f49184438e63d60ff9d5d21e9aa069b938ff",
+    "packs/b2/elo_077.json": "75c47138ceaef18dc3c4e9e347c0f6c83b2f9afc0e67c516eb60097db2233743",
+    "packs/b2/elo_078.json": "60c1a2a0088da9f734741484651ca62c1b55d9c35fa65b2c88048ddfb86441bd",
+    "packs/b2/elo_079.json": "3eaf7a9aa55e129751cb89e139cd9d793381fc263a20dab34b59d0a3d1f37a22",
+    "packs/b2/elo_080.json": "a07e77b0818d31292ef9d8585cb743f3e365611411f0ce521638356bb8cb4794",
+    "packs/b3/elo_081.json": "10a02832ab16c00d223f77a2bf1a0583f8c68ab720a8e025a3e6aa398c726d99",
+    "packs/b3/elo_082.json": "4b19551f84c6000f44b41196633cfdb68cbcb8c349a7ea91f270757cd3f0cce5",
+    "packs/b3/elo_083.json": "931f99c16b833e6c46aeb76416a13cd3ffcd79821e407be7f84568910ad086a6",
+    "packs/b3/elo_084.json": "10e6496553123377896a5f558251cc1d72339107f7252eab12c014184d20cfcf",
+    "packs/b3/elo_085.json": "7125a8a33daa7ebf38d46e84c6596db97cf2dc10f194956e9a65cbc2b4622e51",
+    "packs/b3/elo_086.json": "3319a0aa1cd82677d7c5994d34baff3db7ede6f67577ed7892d6b08229e1ecb8",
+    "packs/b3/elo_087.json": "0745eb07fa22a2fb8f8375c75e8f05c9caa684ac173e8e4a76e9e8f2602e0905",
+    "packs/b3/elo_088.json": "c2784a57a65c981c8ae84d922db62080e75194f8b0b9bd9f274c4fb2136a3563",
+    "packs/b3/elo_089.json": "7d241859b20d4d5063186a805404a434cab469894510fa4c05f1db0ba187e336",
+    "packs/b3/elo_090.json": "29b536011c3c47c2786adb94328a72af992a59f393a3a36914f94064f91decc5",
+    "packs/b3/elo_091.json": "38175ff8dc33b8e8cddc3820e2812ac488c586baaa634a7a6519133f799afb1e",
+    "packs/b3/elo_092.json": "29fab210bb68a932f49d1ce092bc1167837dec0e6c2c71ad27ef80045b3a12d8",
+    "packs/b3/elo_093.json": "85dd650a0e1447bb0e4e7c0d42f0c0801b5a45e1b673c388119b441f56db4284",
+    "packs/b3/elo_094.json": "eab97eb4f4203f4760ee9122d9fccd18d4b099834db6f28491e135adccd085cf",
+    "packs/b3/elo_095.json": "2fe5b93f6b58ff9b70461aea4b7145cbe447f2ae262918fdf0671f32a889c081",
+    "packs/b3/elo_096.json": "683d2f8b16cf5d228e692ce5273ba95617a4e477147bf0eb9450ea311f2c6162",
+    "packs/b3/elo_097.json": "e9a1f3484947028469dd723088ad0cba1f17a3a4f913bb03ed451302026106bd",
+    "packs/b3/elo_098.json": "0176535aa6661d2bb1267486760f920acf4329caacd3c994985bd06e31026fde",
+    "packs/b3/elo_099.json": "316ee6f52dc16f827f07a37ac7a4db0eb2e7f363ba8963fa71081d9efc05893c",
+    "packs/b3/elo_100.json": "bf55f7328b9dcc992d2ec37467d594a1dca409ed095c2216fd255796e82f73cc",
+    "packs/b3/elo_101.json": "6581cecd21fd0400f8fc6b007b2dde347d3a90558c992f61e1bb3422179a8e9a",
+    "packs/b3/elo_102.json": "fc3dd745f4543a83cf6c2911aeced2287e2163bdc23e08e32d7a8d1c1866af61",
+    "packs/b3/elo_103.json": "cb76b1802e96a81616eb4f7468da920080ad6fe1ad0feb094eb2996bb14a62de",
+    "packs/b3/elo_104.json": "9bfb87a150d4d521d2b0a16179ef41dbc19b995585ff9159b6bd959a70b4e509",
+    "packs/b3/elo_105.json": "16a1242a8ba1eb79dae35cd7073824b5575e35441be06263ae05a2d2fbc445a8",
+    "packs/b3/elo_106.json": "bcb62d6bb0da27b80ff4e73a125d50eeb0bdd7411b4033e0deeb0a36d51a4f83",
+    "packs/b3/elo_107.json": "2b9c6b30d8270454da51f60c6efa7e1b42da30d463f38da9661636dc40e70f42",
+    "packs/b3/elo_108.json": "1b5f6a0bd0eaa462b77a54d76eb9e1215cc86debb18efcc0062d456d9ee8bca6",
+    "packs/b3/elo_109.json": "dab36dbfcdde85552834c3b08411403622b04d5cd166464c21e566c10f22f1ed",
+    "packs/b3/elo_110.json": "20750fde9eb6ef8089d0d9e8263b1dc42aae0d7d8f5c1a8858966b9b9935758c",
+    "packs/b3/elo_111.json": "ac91a46c31f5223a9f4af83dd7e06c2297111281cf499f1d4850efb2872f79d2",
+    "packs/b3/elo_112.json": "5bc1ceedfc2099101c4f883a769fb657efe9407d19375772e55ea130562de5d7",
+    "packs/b3/elo_113.json": "f1ef0074d7f2e14ca0d6fdcaab2b6bb5c2963ac771b42127f2b071b355e9d137",
+    "packs/b3/elo_114.json": "6e5fabc4057ecbacc45b1f4344f94bb629543db503ecba9b889552633e3728b2",
+    "packs/b3/elo_115.json": "76ae41012811d8d3ebf51a4390fdc9ad79d3f598ff37eea9026aac4f90c2ea2c",
+    "packs/b3/elo_116.json": "0107510e7581d2492ee17ba583e070ae3b2b029f512b24ebf45aa4103a8548cb",
+    "packs/b3/elo_117.json": "5f19d51173958ec9039004d04376b85a593c63b4773d761a6e2f7e9cdcf05912",
+    "packs/b3/elo_118.json": "7e0ef8a55e36eeacade34b6bb99535116bae53a6e2896b06d4912c8c66751e9f",
+    "packs/b3/elo_119.json": "4b99abcdc0752df2317180d580a89f339cbb97c2fee320f03fc93143649fea66",
+    "packs/b3/elo_120.json": "1aacfbe9048f52ac603d47d41495ac19449adc007944e4b54efb284096c55a49",
+    "packs/b4/elo_121.json": "9d1d1773d312ca966651f14b72de253f35284aea905b35b7ec6c47e1d007624e",
+    "packs/b4/elo_122.json": "7cc699a3322509a638e0731885c88ef70f156136658dcbda9d176433d05f8111",
+    "packs/b4/elo_123.json": "5539bfee74694a543ef77d2666a735136c7b86bcd2188981fe23265292f2b617",
+    "packs/b4/elo_124.json": "a2523e9072207924835f518434b93ff409064eee1fa0e49290f19544a9e09dd8",
+    "packs/b4/elo_125.json": "a23dbba890cb4525449f43151e581237bab22d745c1fadd4882d1e38b3b123f9",
+    "packs/b4/elo_126.json": "5fd22bfed7c6710fd3e1b687b31a6a6e43a57cb3330a8035307aaef815d3527e",
+    "packs/b4/elo_127.json": "169108cfb2a81012233b2bd3d0742be0d4e68fcd10e7db13f589a827dd44b2db",
+    "packs/b4/elo_128.json": "6fbefe293e96c141c3f8ec19092b08deef42c0eaf8181038fce3c299459da972",
+    "packs/b4/elo_129.json": "bc3c07516f5329d00550cdc1be527c5d5a53781b092c4d1a34919cb2adb7e95a",
+    "packs/b4/elo_130.json": "922f1c4ed652a556a18222cbb4528ad8bbff1c769fd9c9c15ae5a5ff8a32ae7c",
+    "packs/b4/elo_131.json": "d9c35458eeb150fa62bf7d06fa18ad3bfaa3f65bbf335fc4efd41e9f6e4161f3",
+    "packs/b4/elo_132.json": "d3c64ee66a9944c4bbe41a1c72887698be87cd5fd55fb493f2dadb037da7663a",
+    "packs/b4/elo_133.json": "29eedbc13d343c938d3af0571862bb4d645df92b300f2f9e9850e483580f90b6",
+    "packs/b4/elo_134.json": "33caa26141e813fc101f208fe7b2584248f8388c9f52b4e1879892a384ecd8af",
+    "packs/b4/elo_135.json": "80e3a45e7f58fa3cd2909aa0440def2b5a219a539a64c99ce1284fe6272deec8",
+    "packs/b4/elo_136.json": "1c4a4c447c15978d0cf499a142f41f1b4498b84ce5cc303522553cb67be1320d",
+    "packs/b4/elo_137.json": "8488d19db426b3e44d08cf67120e49bf2af7e5c84595a5e79657952f18cb5519",
+    "packs/b4/elo_138.json": "ff3389ce26bdda803f1e71d3f8fec3420cc3b8814f741bb12930d31a012a11b7",
+    "packs/b4/elo_139.json": "c9d55229a341851575b4162b4e15e1e604fb79e104c93291b7d9dcc6af9d1408",
+    "packs/b4/elo_140.json": "1212caf8c37d5e2a6591a2812cc985efe470eb6a0ed012f5b28dfbf164d74627",
+    "packs/b4/elo_141.json": "c97368e99eeaa765e12bef6caf308ed2ec5706444e3fa66b4de8a773d256f946",
+    "packs/b4/elo_142.json": "8fa6e9b035a014ad4aa44e33f97bb90fe3d72ee6e1798a868644b5522354c9ce",
+    "packs/b4/elo_143.json": "0387c7ae099ea920437428b907fb0c2e998b56dd3d49abbaeb15dcd635128a84",
+    "packs/b4/elo_144.json": "1ce24d5270f0a006f13b01095cbc12c802bc2e8c6f0013cb2ffd62270cec3523",
+    "packs/b4/elo_145.json": "81bf71c575b2444576b5b43821b4eda284fa3e3d68af5985f7c11c779b0d12ef",
+    "packs/b4/elo_146.json": "30444499bc046c701cb6aaf5c5069e1ebfe6fe91256b8178eacc70fd28753fe6",
+    "packs/b4/elo_147.json": "523826d98ccc02685a68ab5f48fa868256b74d48e54c8c370981e57a75977983",
+    "packs/b4/elo_148.json": "a2f5a85841287ec776a82e83e9109be6e60e433d5fc40585fce1d0a295c3bf9b",
+    "packs/b4/elo_149.json": "596a673e88b5a75b2dcd8dba85299a700d2137ebdd810fe85ba2a7383d4cce85",
+    "packs/b4/elo_150.json": "0a2984f487a7230f0e8e8aec6a832827f61df3b98ddc42fe8f27a32e5b74eabf",
+    "packs/b4/elo_151.json": "a6750230106085cd6d4c9aff772fa2624fe954a20f4c07e109c888669776c328",
+    "packs/b4/elo_152.json": "fece6f87f2a924168e487abc03673185b9b79fc5648d4dfc6d091a319eafde6f",
+    "packs/b4/elo_153.json": "2b3da5b2f8faa77207f999a93dcef90e00bb4930e12d5514f2249ecd08a330f9",
+    "packs/b4/elo_154.json": "5d610d42e999edbfcbd648c2895f753ec03e5c455eb265ea0aedbb4f5a7a7a21",
+    "packs/b4/elo_155.json": "4ad99fc9518d6f949de3a8d89da5be01d1e2aef3433b40ad2dfb6e14b5b37f92",
+    "packs/b4/elo_156.json": "52996495cd55a544e4a5fe3cea25fc00794e4483ff5b5eb30f26e5fc3e9b900a",
+    "packs/b4/elo_157.json": "7ba9e81f5ae5672ca55fa20f0c79257eadd2bb26c12d06ac1607ddd0ee2c9c10",
+    "packs/b4/elo_158.json": "3f1ec0336585752cc9466538cb6a142b6426f4f1d1182355f586cdf04ed3245e",
+    "packs/b4/elo_159.json": "69d8caca8a932ab1c1220c67314e5d848c7f65f3e1a33e220d6cd60bda4a85cb",
+    "packs/b4/elo_160.json": "1f2618639f91de1a2574364461620e8f4872376ce57c77f7c9f6cda969a080b1",
+    "packs/b5/elo_161.json": "e581ad210478fa73dcc44e4cb04fed0cd2bd82500de916bf1af6e65449090751",
+    "packs/b5/elo_162.json": "cadbb48cfcc3779f0611d7273d79bb6f8a8726b16c6d886825d26cec1724adc7",
+    "packs/b5/elo_163.json": "0958bb18f95616f1e1cf366be6ffe61493f8a73e23226cfb7de2f83a1d6955b0",
+    "packs/b5/elo_164.json": "5f90c8aef22b690fee90c4cdd4255dff1392f48d7753eceb059c7e9adcbd9049",
+    "packs/b5/elo_165.json": "fa89347c4e58fe3e53cb8b43dc1d3eb2d3123def8e7a7d26e3a7f2025d8259a0",
+    "packs/b5/elo_166.json": "7c358dc9138cd6b16e611e77bc40b334c0942ff59944119b481836126a9d588c",
+    "packs/b5/elo_167.json": "ef72e30db45abd0152de053c8114dd89693de20fe4f560a77bdd2297b02f5622",
+    "packs/b5/elo_168.json": "1a1675eed63381f0d068eb2ef7ed73c2079e40c1dd25c8caac4012bbd1517634",
+    "packs/b5/elo_169.json": "2307cfae67cd96a9187fe49243ac5c1c68ff3fe4558e30b3ce96ebe9845ac3c4",
+    "packs/b5/elo_170.json": "f42e6307e6613c649114e540e0f1981ed131f2cce5aed3dafa9b80462bfb8cf3",
+    "packs/b5/elo_171.json": "1bb43c256863e2e782d8680689601c0fc8ae13b58fe8b88c4f1bc1b8cf2646d4",
+    "packs/b5/elo_172.json": "e223abea11974c8d24605cc692e0b622fd84b366dd270f4e1cba6030734c9f67",
+    "packs/b5/elo_173.json": "69014266bb520fd5f15b9d0d0981f599e6eaa8f3934d7987364948c24d203877",
+    "packs/b5/elo_174.json": "37d6d7abc32b80b94e6da84658cbbf53e5086fc9e6e15e87ac75972acd009307",
+    "packs/b5/elo_175.json": "1fd8f6e46d7669a5b7ee44dc2c26766763c2fc40fb5ec7873101933470b4b3a9",
+    "packs/b5/elo_176.json": "792e19b6cb2a861fead266c8a3e75ab6c9338a93aff14267be89e2f4d11aff5f",
+    "packs/b5/elo_177.json": "18879bb98f8c0ccfe60129fca026b6a5e9a83dfab07257f919ee32c66a7a8ad0",
+    "packs/b5/elo_178.json": "3621d2f99b100b7cda30fb82ea4045b970a67bdd2f1004fa66a28fb739b98c8d",
+    "packs/b5/elo_179.json": "6a0e3cf19e656ad71e8c6c7fcf571db8b890c81007c359ed1db3b3aa5f7bc41a",
+    "packs/b5/elo_180.json": "90b6af3e6a4dabb3e544d36279d549879fb98b20adcade5fc3cc23dc24e3469e",
+    "packs/b5/elo_181.json": "93b1ddc3a4978804072a40181ed33666da570d60f1f3d06637e4d73ec64ab0ec",
+    "packs/b5/elo_182.json": "bcae748866eda5ae9884d8458177e097e368f37c7e797025d4fa689c75cadce6",
+    "packs/b5/elo_183.json": "aa70898f468ebc52eb9bc8c47ab97d049355b4a6789fc0f0f38f09de688763ef",
+    "packs/b5/elo_184.json": "a9ba5f53bd119f87634fc1d8e23d100a736da93fdfd8f38d8d426982facd93b0",
+    "packs/b5/elo_185.json": "7c6e0d3466b38804c4da907c8cf0ef7c458756f7f7953656b41d946a27ef8f36",
+    "packs/b5/elo_186.json": "20b3b38535bda4a52de30ce8046a39f59c4126bc16e03f932d9c05446697cdf9",
+    "packs/b5/elo_187.json": "7ff9e49688878bfbcc90ed5d2a16404c0fae78412a19a2d0337e04182d62568b",
+    "packs/b5/elo_188.json": "b09b0f4504fa31d5cb93bbfa20980431acbbe016a6530c9ec621dbab3ea0264b",
+    "packs/b5/elo_189.json": "fef09f624a53ad6fd00ad4a0fb505f29d9d00e08ddfb8d27d998fc72aba50dba",
+    "packs/b5/elo_190.json": "1d574dea6765d16251c9edcefa858a0ce0f051cd32faece193ad7ca25b27985d",
+    "packs/b5/elo_191.json": "d0e1ef1b8b3de4ea3eca378f21cc8fbc134718b04db3fa7ce5ee124d68467300",
+    "packs/b5/elo_192.json": "29e02a04747378b3805efbbaffb4d1146fad206c8f2094c455d608db5bfbbd7f",
+    "packs/b5/elo_193.json": "2083c20d3524a205c4b2e9e407cb19adcba64b8b6d3ebfc11d58bf061bddebd4",
+    "packs/b5/elo_194.json": "f6ad9e6cc5b16841e7cc71a432fff8d0d77dc6c09327064e22cb1583fc849a7c",
+    "packs/b5/elo_195.json": "4774a7f1d8d5b296713ed4ac3ddb83540c4d3f5d5771367eace4470d0d31a3c0",
+    "packs/b5/elo_196.json": "4deb81d29c1dc63cf325000723b9e616349a7face0bca07d878128a104a8815e",
+    "packs/b5/elo_197.json": "a1530d79190ec0e183bbcadc94e3b507cf6dca6ff81c7a4361744895932da510",
+    "packs/b5/elo_198.json": "aaeb52e43a09e9da16a50f98a177a292f8d8abf4c130e13a1a6968589ceca11e",
+    "packs/b5/elo_199.json": "af4ced04d660ea5f6f9cf963a056a25db7beea01085ce144079f5fa26aa1e7cc",
+    "packs/b5/elo_200.json": "f7f0337cbb31ce52e16bacda008f72407a9c61152e434341db4593b173bb5a2d",
+    "schema/problem.schema.json": "1ee2023bcfaa52193a5393489554fcc6aee259428d0dd204763156bf8167ddde",
+    "schema/skills_registry.json": "9ec3d01e34ba55886e5abeb8cbe4d9638c1f51b713e209f735187d36adda6b1e"
+  }
+}

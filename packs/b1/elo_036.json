@@ -1,0 +1,23 @@
+{
+  "id": "elo_036",
+  "slug": "leaderboard-rank-assigner",
+  "title": "Competition Rank Assigner",
+  "elo": 759,
+  "mode": "build",
+  "estimated_minutes": 11,
+  "skills": [
+    "lists",
+    "tuples",
+    "for-loops",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `assign_competition_ranks(entries)` that sorts players by score and assigns standard competition rankings (`1, 2, 2, 4`).\n\n### Requirements\n1. **Input validation**:\n   - `entries` must be a non-empty `list` of `(player, score)` 2-tuples.\n   - Each `player` must be a non-empty `str` (strip whitespace; reject blank names).\n   - Each `score` must be a numeric `int` or `float` (not `bool`). Raise `ValueError` otherwise.\n2. **Sorting rules**:\n   - Sort players by **descending `score`**, breaking ties by **ascending `player.lower()`**, and then **ascending `player`** (for exact determinism).\n   - Do not mutate `entries`.\n3. **Standard competition ranking (`1224` ranking)**:\n   - The first player gets rank `1`.\n   - For each subsequent player at 0-based position `i`:\n     - If their score equals the previous player's score (exact equality), they receive the **same rank** as the previous player.\n     - Otherwise, their rank becomes `i + 1` (skipping ranks occupied by ties).\n   - Return a list of `(rank, cleaned_player, score)` tuples.\n",
+  "starter_code": "def assign_competition_ranks(entries: list[tuple[str, float]]) -> list[tuple[int, str, float]]:\n    \"\"\"Sort entries and return [(rank, player, score), ...] using 1-2-2-4 ranking.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def assign_competition_ranks(entries: list[tuple[str, float]]) -> list[tuple[int, str, float]]:\n    if not isinstance(entries, list) or not entries:\n        raise ValueError(\"entries must be a non-empty list\")\n\n    cleaned = []\n    for item in entries:\n        if not isinstance(item, tuple) or len(item) != 2:\n            raise ValueError(\"each entry must be a (player, score) tuple\")\n        player, score = item\n        if not isinstance(player, str) or not player.strip():\n            raise ValueError(\"player must be a non-empty string\")\n        if isinstance(score, bool) or not isinstance(score, (int, float)):\n            raise ValueError(\"score must be numeric\")\n        cleaned.append((player.strip(), score))\n\n    cleaned.sort(key=lambda pair: (-pair[1], pair[0].lower(), pair[0]))\n\n    ranked = []\n    current_rank = 1\n    for idx, (player, score) in enumerate(cleaned):\n        if idx > 0 and score != cleaned[idx - 1][1]:\n            current_rank = idx + 1\n        ranked.append((current_rank, player, score))\n\n    return ranked\n",
+  "tests_py": "import pytest\nfrom solution import assign_competition_ranks\n\n\ndef test_standard_competition_ties():\n    entries = [(\"Zoe\", 80), (\"alice\", 95), (\"Bob\", 80), (\"Cara\", 70)]\n    result = assign_competition_ranks(entries)\n    assert result == [\n        (1, \"alice\", 95),\n        (2, \"Bob\", 80),\n        (2, \"Zoe\", 80),\n        (4, \"Cara\", 70),\n    ]\n\n\ndef test_all_tied_and_negative_scores():\n    assert assign_competition_ranks([(\"b\", -5), (\"A\", -5)]) == [(1, \"A\", -5), (1, \"b\", -5)]\n\n\ndef test_single_player_and_whitespace_strip():\n    assert assign_competition_ranks([(\"  Ada  \", 100)]) == [(1, \"Ada\", 100)]\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        assign_competition_ranks([])\n    with pytest.raises(ValueError):\n        assign_competition_ranks([(\"   \", 50)])\n    with pytest.raises(ValueError):\n        assign_competition_ranks([(\"Ada\", True)])\n",
+  "hints": [
+    "Sort a cleaned copy using key=lambda pair: (-pair[1], pair[0].lower(), pair[0]).",
+    "Track current_rank = 1; whenever idx > 0 and score != previous_score, set current_rank = idx + 1.",
+    "Keep the player's original casing (stripped of outer spaces) in the output, using .lower() only for tie-break sorting."
+  ]
+}

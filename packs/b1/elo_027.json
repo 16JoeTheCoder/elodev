@@ -1,0 +1,23 @@
+{
+  "id": "elo_027",
+  "slug": "prime-factor-decomposer",
+  "title": "Prime Factor Decomposer",
+  "elo": 666,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "while-loops",
+    "arithmetic-math",
+    "lists",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `decompose_prime_factors(n)` that computes the prime factorization of an integer `n >= 2` using trial division.\n\n### Requirements\n1. **Input validation**:\n   - `n` must be an `int` (not `bool`) with `n >= 2`; raise `ValueError` otherwise.\n2. **Factorization**:\n   - Compute `factors`: a sorted list of all prime factors of `n` (with multiplicity), such that their product equals `n` (e.g. `12 -> [2, 2, 3]`).\n   - Compute `unique_primes`: a sorted list of distinct prime factors without duplicates (e.g. `12 -> [2, 3]`).\n   - Use `d * d <= remaining` as the loop bound so large primes factor quickly.\n3. **Primality flag & return value**:\n   - `is_prime` is `True` if `len(factors) == 1`, else `False`.\n   - Return `(factors, unique_primes, is_prime)`.\n",
+  "starter_code": "def decompose_prime_factors(n: int) -> tuple[list[int], list[int], bool]:\n    \"\"\"Return (prime_factors, unique_primes, is_prime) for integer n >= 2.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def decompose_prime_factors(n: int) -> tuple[list[int], list[int], bool]:\n    if type(n) is not int or n < 2:\n        raise ValueError(\"n must be an integer >= 2\")\n\n    factors = []\n    unique_primes = []\n    rem = n\n\n    while rem % 2 == 0:\n        factors.append(2)\n        if not unique_primes or unique_primes[-1] != 2:\n            unique_primes.append(2)\n        rem //= 2\n\n    divisor = 3\n    while divisor * divisor <= rem:\n        while rem % divisor == 0:\n            factors.append(divisor)\n            if not unique_primes or unique_primes[-1] != divisor:\n                unique_primes.append(divisor)\n            rem //= divisor\n        divisor += 2\n\n    if rem > 1:\n        factors.append(rem)\n        if not unique_primes or unique_primes[-1] != rem:\n            unique_primes.append(rem)\n\n    return (factors, unique_primes, len(factors) == 1)\n",
+  "tests_py": "import pytest\nfrom solution import decompose_prime_factors\n\n\ndef test_composite_numbers():\n    assert decompose_prime_factors(12) == ([2, 2, 3], [2, 3], False)\n    assert decompose_prime_factors(360) == ([2, 2, 2, 3, 3, 5], [2, 3, 5], False)\n\n\ndef test_prime_numbers_and_large_prime():\n    assert decompose_prime_factors(2) == ([2], [2], True)\n    assert decompose_prime_factors(999983) == ([999983], [999983], True)\n\n\ndef test_perfect_square_of_prime():\n    assert decompose_prime_factors(49) == ([7, 7], [7], False)\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        decompose_prime_factors(1)\n    with pytest.raises(ValueError):\n        decompose_prime_factors(-10)\n    with pytest.raises(ValueError):\n        decompose_prime_factors(3.5)\n    with pytest.raises(ValueError):\n        decompose_prime_factors(True)\n",
+  "hints": [
+    "Factor out all 2s first, then test only odd divisors starting at 3 while divisor * divisor <= rem.",
+    "If rem > 1 after the loop finishes, the leftover rem itself is a prime factor.",
+    "Since divisors are discovered in non-decreasing order, you can build unique_primes by checking unique_primes[-1] != divisor."
+  ]
+}

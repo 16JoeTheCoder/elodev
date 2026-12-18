@@ -1,0 +1,25 @@
+{
+  "name": "@elodev/cloud",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:apply:local": "wrangler d1 execute elodev --local --file src/schema.sql",
+    "db:apply:remote": "wrangler d1 execute elodev --remote --file src/schema.sql"
+  },
+  "dependencies": {
+    "@elodev/contracts": "workspace:*",
+    "agents": "^0.37.1",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.6.7",
+    "fflate": "^0.8.4",
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "elo_004",
+  "slug": "shipping-tier-calculator",
+  "title": "Parcel Shipping Calculator",
+  "elo": 431,
+  "mode": "build",
+  "estimated_minutes": 7,
+  "skills": [
+    "arithmetic-math",
+    "conditionals",
+    "boolean-logic",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `calculate_shipping(weight_kg, zone, order_total, express=False)` to compute parcel shipping fees.\n\n### Requirements\n1. **Input validation**:\n   - `weight_kg` must be a positive number (`> 0`, not `bool`).\n   - `order_total` must be a non-negative number (`>= 0`, not `bool`).\n   - `express` must be a `bool`.\n   - `zone` must be a string (strip and lowercase): `\"local\"`, `\"regional\"`, `\"national\"`, or `\"international\"`. Raise `ValueError` for invalid inputs.\n2. **Pricing structure**:\n   - Base + per-kg rates:\n     - `\"local\"`: `$4.00` base + `$1.00 / kg`\n     - `\"regional\"`: `$7.00` base + `$1.50 / kg`\n     - `\"national\"`: `$10.00` base + `$2.25 / kg`\n     - `\"international\"`: `$25.00` base + `$5.00 / kg`\n   - **Oversized surcharge**: if `weight_kg > 20`, add `$15.00`.\n   - **Express multiplier**: if `express` is `True`, multiply the subtotal (base + weight fee + oversized surcharge) by `1.5`.\n3. **Free-shipping rule**:\n   - If `express` is `False`, `zone` is `\"local\"` or `\"regional\"`, `weight_kg <= 20`, and `order_total >= 100`, shipping is `0.0`.\n   - Return the final shipping cost rounded to 2 decimal places (`float`).\n",
+  "starter_code": "def calculate_shipping(weight_kg: float, zone: str, order_total: float, express: bool = False) -> float:\n    \"\"\"Calculate shipping cost in USD rounded to 2 decimal places.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def calculate_shipping(weight_kg: float, zone: str, order_total: float, express: bool = False) -> float:\n    if isinstance(weight_kg, bool) or not isinstance(weight_kg, (int, float)) or weight_kg <= 0:\n        raise ValueError(\"weight_kg must be a positive number\")\n    if isinstance(order_total, bool) or not isinstance(order_total, (int, float)) or order_total < 0:\n        raise ValueError(\"order_total must be a non-negative number\")\n    if type(express) is not bool:\n        raise ValueError(\"express must be a boolean\")\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be a string\")\n\n    norm_zone = zone.strip().lower()\n    if norm_zone == \"local\":\n        base, per_kg = 4.0, 1.0\n    elif norm_zone == \"regional\":\n        base, per_kg = 7.0, 1.5\n    elif norm_zone == \"national\":\n        base, per_kg = 10.0, 2.25\n    elif norm_zone == \"international\":\n        base, per_kg = 25.0, 5.0\n    else:\n        raise ValueError(\"invalid shipping zone\")\n\n    if not express and norm_zone in (\"local\", \"regional\") and weight_kg <= 20 and order_total >= 100:\n        return 0.0\n\n    cost = base + weight_kg * per_kg\n    if weight_kg > 20:\n        cost += 15.0\n    if express:\n        cost *= 1.5\n    return round(cost, 2)\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import calculate_shipping\n\n\ndef test_standard_zone_rates():\n    assert math.isclose(calculate_shipping(2.0, \"local\", 30.0), 6.0, abs_tol=1e-9)\n    assert math.isclose(calculate_shipping(4.0, \"National\", 150.0), 19.0, abs_tol=1e-9)\n\n\ndef test_free_shipping_eligibility_and_exceptions():\n    assert math.isclose(calculate_shipping(5.0, \"regional\", 100.0, express=False), 0.0, abs_tol=1e-9)\n    assert math.isclose(calculate_shipping(5.0, \"regional\", 100.0, express=True), 21.75, abs_tol=1e-9)\n    assert math.isclose(calculate_shipping(21.0, \"local\", 200.0, express=False), 40.0, abs_tol=1e-9)\n\n\ndef test_oversized_and_international_express():\n    cost = calculate_shipping(22.0, \"international\", 50.0, express=True)\n    assert math.isclose(cost, 225.0, abs_tol=1e-9)\n\n\ndef test_validation_errors():\n    with pytest.raises(ValueError):\n        calculate_shipping(0, \"local\", 10.0)\n    with pytest.raises(ValueError):\n        calculate_shipping(2, \"mars\", 10.0)\n    with pytest.raises(ValueError):\n        calculate_shipping(2, \"local\", -1.0)\n    with pytest.raises(ValueError):\n        calculate_shipping(2, \"local\", 10.0, express=\"yes\")\n",
+  "hints": [
+    "Normalize zone with strip().lower() before matching against the four valid zones.",
+    "Check the free-shipping condition before computing surcharges, making sure express is False and weight_kg <= 20.",
+    "Apply the $15 oversized surcharge before multiplying by 1.5 for express shipping."
+  ]
+}

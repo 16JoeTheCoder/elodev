@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EloDev Core Problem",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "slug",
+    "title",
+    "elo",
+    "mode",
+    "estimated_minutes",
+    "skills",
+    "prompt_md",
+    "starter_code",
+    "reference_solution",
+    "tests_py",
+    "hints"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^elo_[0-9]{3}$"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120
+    },
+    "elo": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 2500
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["build", "debug", "extend"]
+    },
+    "estimated_minutes": {
+      "type": "integer",
+      "minimum": 5
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "prompt_md": {
+      "type": "string",
+      "minLength": 80
+    },
+    "starter_code": {
+      "type": "string",
+      "minLength": 20
+    },
+    "reference_solution": {
+      "type": "string",
+      "minLength": 50
+    },
+    "tests_py": {
+      "type": "string",
+      "minLength": 50
+    },
+    "hints": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 10
+      }
+    }
+  }
+}

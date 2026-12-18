@@ -1,0 +1,23 @@
+{
+  "id": "elo_002",
+  "slug": "username-handle-normalizer",
+  "title": "Username Handle Normalizer",
+  "elo": 410,
+  "mode": "build",
+  "estimated_minutes": 6,
+  "skills": [
+    "string-methods",
+    "conditionals",
+    "for-loops",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `normalize_handle(raw_handle)` that cleans and validates a social media handle.\n\n### Requirements\n1. **Input validation & cleaning**:\n   - `raw_handle` must be a `str`; raise `ValueError` otherwise.\n   - Strip leading/trailing whitespace, then strip any leading `\"@\"` characters.\n   - Convert to lowercase, and replace spaces (`\" \"`) and hyphens (`\"-\"`) with underscores (`\"_\"`).\n2. **Collapse & trim underscores**:\n   - Collapse consecutive underscores into a single underscore (e.g., `\"a___b\"` -> `\"a_b\"`).\n   - Strip any leading or trailing underscores.\n3. **Validation rules**:\n   - The normalized handle must have length between `3` and `20` inclusive.\n   - Every character must be an ASCII lowercase letter (`a`\u2013`z`), digit (`0`\u2013`9`), or underscore (`_`).\n   - The first character must be a letter (`a`\u2013`z`), not a digit.\n   - Raise `ValueError` if any rule fails; otherwise return the normalized handle string.\n",
+  "starter_code": "def normalize_handle(raw_handle: str) -> str:\n    \"\"\"Clean, normalize, and validate a social handle.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def normalize_handle(raw_handle: str) -> str:\n    if not isinstance(raw_handle, str):\n        raise ValueError(\"handle must be a string\")\n\n    cleaned = raw_handle.strip().lstrip(\"@\").strip().lower()\n    cleaned = cleaned.replace(\" \", \"_\").replace(\"-\", \"_\")\n\n    collapsed_chars = []\n    for ch in cleaned:\n        if ch == \"_\" and collapsed_chars and collapsed_chars[-1] == \"_\":\n            continue\n        collapsed_chars.append(ch)\n\n    result = \"\".join(collapsed_chars).strip(\"_\")\n    if len(result) < 3 or len(result) > 20:\n        raise ValueError(\"handle length must be between 3 and 20\")\n    if not (\"a\" <= result[0] <= \"z\"):\n        raise ValueError(\"handle must start with an ASCII letter\")\n\n    for ch in result:\n        is_letter = \"a\" <= ch <= \"z\"\n        is_digit = \"0\" <= ch <= \"9\"\n        if not (is_letter or is_digit or ch == \"_\"):\n            raise ValueError(\"handle contains invalid character\")\n\n    return result\n",
+  "tests_py": "import pytest\nfrom solution import normalize_handle\n\n\ndef test_normalizes_at_sign_spaces_and_hyphens():\n    assert normalize_handle(\"  @Ada-Lovelace  \") == \"ada_lovelace\"\n    assert normalize_handle(\"@@Grace   Hopper--42\") == \"grace_hopper_42\"\n\n\ndef test_trims_outer_underscores_and_checks_bounds():\n    assert normalize_handle(\"__dev_01__\") == \"dev_01\"\n    assert normalize_handle(\"abc\") == \"abc\"\n    assert normalize_handle(\"a\" * 20) == \"a\" * 20\n\n\ndef test_rejects_short_long_or_digit_start():\n    with pytest.raises(ValueError):\n        normalize_handle(\"ab\")\n    with pytest.raises(ValueError):\n        normalize_handle(\"a\" * 21)\n    with pytest.raises(ValueError):\n        normalize_handle(\"@9lives\")\n\n\ndef test_rejects_invalid_characters_and_non_strings():\n    with pytest.raises(ValueError):\n        normalize_handle(\"user.name!\")\n    with pytest.raises(ValueError):\n        normalize_handle(\"___\")\n    with pytest.raises(ValueError):\n        normalize_handle(12345)\n",
+  "hints": [
+    "Strip whitespace and leading '@' characters, lowercase the string, and replace spaces and hyphens with '_'.",
+    "Use a simple loop that skips appending '_' whenever the previous character added was already '_'.",
+    "Validate length (3..20), ASCII starting letter ('a' <= ch <= 'z'), and allowed characters after stripping outer underscores."
+  ]
+}

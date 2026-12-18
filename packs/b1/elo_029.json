@@ -1,0 +1,23 @@
+{
+  "id": "elo_029",
+  "slug": "bracket-depth-scanner",
+  "title": "Nested Bracket Depth Scanner",
+  "elo": 687,
+  "mode": "build",
+  "estimated_minutes": 10,
+  "skills": [
+    "for-loops",
+    "lists",
+    "list-methods",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `scan_brackets(expression)` that validates balanced `()`, `[]`, and `{}` brackets inside an arbitrary string while tracking maximum nesting depth and the index of the first error.\n\n### Requirements\n1. **Input validation**:\n   - `expression` must be a `str`; raise `ValueError` otherwise.\n2. **Scanning rules**:\n   - Ignore all characters other than `(`, `)`, `[`, `]`, `{`, `}`.\n   - Use a stack (Python `list`) storing `(bracket_char, index)` for every opening bracket.\n   - Track `max_depth`, the highest length the stack reaches during scanning (before any error stops the scan).\n   - When a closing bracket is encountered:\n     - If the stack is empty or the top opening bracket does not match, stop immediately and return `(False, max_depth, current_index)`.\n     - Otherwise pop the top opening bracket.\n3. **End-of-string check & return value**:\n   - If the stack is empty at the end, return `(True, max_depth, -1)`.\n   - If unclosed opening brackets remain on the stack, return `(False, max_depth, first_unclosed_index)` where `first_unclosed_index` is the index of the **bottom-most** (earliest) unclosed opening bracket on the stack.\n",
+  "starter_code": "def scan_brackets(expression: str) -> tuple[bool, int, int]:\n    \"\"\"Return (is_balanced, max_depth, first_error_index) for bracketed text.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def scan_brackets(expression: str) -> tuple[bool, int, int]:\n    if not isinstance(expression, str):\n        raise ValueError(\"expression must be a string\")\n\n    pairs = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    openers = {\"(\", \"[\", \"{\"}\n    stack = []\n    max_depth = 0\n\n    for idx, ch in enumerate(expression):\n        if ch in openers:\n            stack.append((ch, idx))\n            if len(stack) > max_depth:\n                max_depth = len(stack)\n        elif ch in pairs:\n            if not stack or stack[-1][0] != pairs[ch]:\n                return (False, max_depth, idx)\n            stack.pop()\n\n    if stack:\n        return (False, max_depth, stack[0][1])\n\n    return (True, max_depth, -1)\n",
+  "tests_py": "import pytest\nfrom solution import scan_brackets\n\n\ndef test_balanced_expressions_and_depth():\n    assert scan_brackets(\"fn(a[0], {b: (c + 1)})\") == (True, 3, -1)\n    assert scan_brackets(\"no brackets here\") == (True, 0, -1)\n    assert scan_brackets(\"\") == (True, 0, -1)\n\n\ndef test_mismatched_and_extra_closing_brackets():\n    assert scan_brackets(\"([)]\") == (False, 2, 2)\n    assert scan_brackets(\"abc]def\") == (False, 0, 3)\n\n\ndef test_unclosed_opening_brackets_report_earliest():\n    assert scan_brackets(\"a(b[c]d{e\") == (False, 2, 1)\n    assert scan_brackets(\"((()\") == (False, 3, 0)\n\n\ndef test_non_string_raises():\n    with pytest.raises(ValueError):\n        scan_brackets([\"(\", \")\"])\n",
+  "hints": [
+    "Push tuples of (char, idx) onto your stack so you always know the exact index of any unclosed opener.",
+    "Map each closing bracket to its expected opener in a small lookup (')': '(', ']': '[', '}': '{').",
+    "If the loop ends with items still in stack, stack[0][1] gives the index of the earliest unclosed opening bracket."
+  ]
+}

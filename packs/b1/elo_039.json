@@ -1,0 +1,23 @@
+{
+  "id": "elo_039",
+  "slug": "rle-list-decompressor",
+  "title": "Bounded Run-Length Decompressor",
+  "elo": 789,
+  "mode": "build",
+  "estimated_minutes": 11,
+  "skills": [
+    "lists",
+    "list-methods",
+    "tuples",
+    "for-loops"
+  ],
+  "prompt_md": "Write a function `decompress_runs(runs, max_output_len=1000)` that safely expands a list of `(value, count)` run-length pairs into a flat list while guarding against decompression bombs.\n\n### Requirements\n1. **Input validation**:\n   - `runs` must be a `list` of 2-tuples `(value, count)` (may be empty).\n   - `max_output_len` must be an `int` (not `bool`) with `max_output_len >= 1`.\n   - For each tuple in `runs`, `count` must be a non-negative `int` (not `bool`). Raise `ValueError` otherwise.\n2. **Safe expansion**:\n   - Check the cumulative length **before** allocating/extending for each run: if `len(expanded) + count > max_output_len`, immediately raise `ValueError` (so huge counts like `10**12` never exhaust memory).\n   - Skip runs with `count == 0` (they are valid, add nothing to `expanded`, and do **not** increment `active_runs`).\n   - For runs with `count > 0`, extend `expanded` with `count` copies of `value` and increment `active_runs`.\n3. **Return value**:\n   - Return `(expanded, active_runs)`.\n",
+  "starter_code": "def decompress_runs(runs: list[tuple], max_output_len: int = 1000) -> tuple[list, int]:\n    \"\"\"Expand (value, count) pairs safely up to max_output_len; return (expanded, active_runs).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def decompress_runs(runs: list[tuple], max_output_len: int = 1000) -> tuple[list, int]:\n    if not isinstance(runs, list):\n        raise ValueError(\"runs must be a list\")\n    if type(max_output_len) is not int or max_output_len < 1:\n        raise ValueError(\"max_output_len must be an integer >= 1\")\n\n    expanded = []\n    active_runs = 0\n    total_len = 0\n\n    for entry in runs:\n        if not isinstance(entry, tuple) or len(entry) != 2:\n            raise ValueError(\"each run must be a (value, count) 2-tuple\")\n        value, count = entry\n        if type(count) is not int or count < 0:\n            raise ValueError(\"run count must be a non-negative int\")\n        if count == 0:\n            continue\n        if total_len + count > max_output_len:\n            raise ValueError(\"decompressed output exceeds max_output_len\")\n        expanded.extend([value] * count)\n        total_len += count\n        active_runs += 1\n\n    return (expanded, active_runs)\n",
+  "tests_py": "import pytest\nfrom solution import decompress_runs\n\n\ndef test_standard_expansion_and_zero_count_skip():\n    expanded, active = decompress_runs([(\"a\", 3), (\"b\", 0), (42, 2)])\n    assert expanded == [\"a\", \"a\", \"a\", 42, 42]\n    assert active == 2\n\n\ndef test_exact_max_len_and_empty_runs():\n    assert decompress_runs([], max_output_len=10) == ([], 0)\n    assert decompress_runs([(1, 3), (2, 2)], max_output_len=5) == ([1, 1, 1, 2, 2], 2)\n\n\ndef test_decompression_bomb_rejected_immediately():\n    with pytest.raises(ValueError):\n        decompress_runs([(\"x\", 10**12)], max_output_len=100)\n    with pytest.raises(ValueError):\n        decompress_runs([(\"a\", 4), (\"b\", 3)], max_output_len=6)\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        decompress_runs([(\"a\", -1)])\n    with pytest.raises(ValueError):\n        decompress_runs([(\"a\", True)])\n    with pytest.raises(ValueError):\n        decompress_runs([(\"a\", 2)], max_output_len=0)\n",
+  "hints": [
+    "Check total_len + count > max_output_len BEFORE calling expanded.extend([value] * count) so huge counts fail instantly without allocating memory.",
+    "Zero-count runs are legal: skip them with continue so active_runs only counts runs with count > 0.",
+    "Remember to validate type(count) is not int to reject booleans like True or False."
+  ]
+}

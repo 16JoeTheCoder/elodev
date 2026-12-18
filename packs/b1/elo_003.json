@@ -1,0 +1,23 @@
+{
+  "id": "elo_003",
+  "slug": "temperature-band-converter",
+  "title": "Temperature Band Converter",
+  "elo": 420,
+  "mode": "build",
+  "estimated_minutes": 7,
+  "skills": [
+    "string-methods",
+    "slicing",
+    "arithmetic-math",
+    "conditionals"
+  ],
+  "prompt_md": "Write a function `convert_temperature(reading)` that parses a compact temperature string, validates it against absolute zero, converts it to Celsius and Fahrenheit, and classifies the comfort band.\n\n### Requirements\n1. **Parsing & validation**:\n   - `reading` must be a `str` such as `\"98.6F\"`, `\" -10 c \"`, or `\"300K\"`.\n   - Strip whitespace. The last character (case-insensitive) must be `\"C\"`, `\"F\"`, or `\"K\"`; the preceding part (stripped) must parse as a valid `float`. Raise `ValueError` on malformed input.\n2. **Physical bounds & conversion**:\n   - Convert the value to Celsius (`C = (F - 32) * 5 / 9`, `C = K - 273.15`).\n   - If the Celsius temperature is below `-273.15`, raise `ValueError` (below absolute zero).\n   - Compute Fahrenheit from Celsius (`F = C * 9 / 5 + 32`).\n3. **Comfort band classification (based on Celsius)**:\n   - `C <= 0`: `\"freezing\"`\n   - `0 < C < 15`: `\"cold\"`\n   - `15 <= C < 25`: `\"mild\"`\n   - `25 <= C < 35`: `\"warm\"`\n   - `C >= 35`: `\"hot\"`\n   - Return `(round(celsius, 2), round(fahrenheit, 2), band)`.\n",
+  "starter_code": "def convert_temperature(reading: str) -> tuple[float, float, str]:\n    \"\"\"Parse a temperature string and return (celsius, fahrenheit, band).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def convert_temperature(reading: str) -> tuple[float, float, str]:\n    if not isinstance(reading, str):\n        raise ValueError(\"reading must be a string\")\n\n    cleaned = reading.strip()\n    if len(cleaned) < 2:\n        raise ValueError(\"reading too short\")\n\n    unit = cleaned[-1].upper()\n    num_part = cleaned[:-1].strip()\n    try:\n        value = float(num_part)\n    except ValueError as exc:\n        raise ValueError(\"invalid numeric temperature\") from exc\n\n    if unit == \"C\":\n        celsius = value\n    elif unit == \"F\":\n        celsius = (value - 32.0) * 5.0 / 9.0\n    elif unit == \"K\":\n        celsius = value - 273.15\n    else:\n        raise ValueError(\"unsupported unit\")\n\n    if celsius < -273.15 - 1e-9:\n        raise ValueError(\"temperature below absolute zero\")\n\n    fahrenheit = celsius * 9.0 / 5.0 + 32.0\n    if celsius <= 0:\n        band = \"freezing\"\n    elif celsius < 15:\n        band = \"cold\"\n    elif celsius < 25:\n        band = \"mild\"\n    elif celsius < 35:\n        band = \"warm\"\n    else:\n        band = \"hot\"\n\n    return (round(celsius, 2), round(fahrenheit, 2), band)\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import convert_temperature\n\n\ndef test_celsius_and_fahrenheit_conversions():\n    c, f, band = convert_temperature(\" 20c \")\n    assert math.isclose(c, 20.0, abs_tol=1e-9)\n    assert math.isclose(f, 68.0, abs_tol=1e-9)\n    assert band == \"mild\"\n\n    c2, f2, band2 = convert_temperature(\"98.6 F\")\n    assert math.isclose(c2, 37.0, abs_tol=1e-9)\n    assert math.isclose(f2, 98.6, abs_tol=1e-9)\n    assert band2 == \"hot\"\n\n\ndef test_kelvin_and_boundary_bands():\n    c, f, band = convert_temperature(\"273.15K\")\n    assert math.isclose(c, 0.0, abs_tol=1e-9)\n    assert math.isclose(f, 32.0, abs_tol=1e-9)\n    assert band == \"freezing\"\n\n    assert convert_temperature(\"14.9C\")[2] == \"cold\"\n    assert convert_temperature(\"25C\")[2] == \"warm\"\n\n\ndef test_below_absolute_zero_raises():\n    with pytest.raises(ValueError):\n        convert_temperature(\"-274C\")\n    with pytest.raises(ValueError):\n        convert_temperature(\"-1K\")\n\n\ndef test_invalid_formats_raise():\n    with pytest.raises(ValueError):\n        convert_temperature(\"100X\")\n    with pytest.raises(ValueError):\n        convert_temperature(\"C\")\n    with pytest.raises(ValueError):\n        convert_temperature(\"warmC\")\n",
+  "hints": [
+    "Slice cleaned[-1] for the unit and cleaned[:-1].strip() for the numeric portion.",
+    "Convert all inputs into Celsius first so you only need one absolute-zero check and one band classifier.",
+    "Double-check boundary inequalities: 0C is 'freezing', 15C is 'mild', 25C is 'warm', and 35C is 'hot'."
+  ]
+}

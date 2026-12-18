@@ -1,0 +1,23 @@
+{
+  "id": "elo_026",
+  "slug": "vowel-consonant-syllable-estimator",
+  "title": "Word Syllable & Rhythm Estimator",
+  "elo": 656,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "string-methods",
+    "for-loops",
+    "conditionals",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `estimate_syllables(raw_word)` that cleans a word, counts vowels and consonants, and estimates its syllable count using a deterministic vowel-group heuristic.\n\n### Requirements\n1. **Normalization & validation**:\n   - `raw_word` must be a `str`. Strip leading/trailing whitespace and outer punctuation (`.,!?;:'\"()`), then lowercase.\n   - The cleaned word must be non-empty and contain **only** ASCII letters (`a`\u2013`z`); raise `ValueError` otherwise.\n2. **Vowel & consonant counts**:\n   - Treat `a, e, i, o, u, y` as vowels; all other ASCII letters are consonants.\n   - Count total `vowel_count` and `consonant_count`.\n3. **Syllable estimation heuristic**:\n   - Count the number of contiguous runs (groups) of vowels in the cleaned word.\n   - If the cleaned word ends with `'e'`, does **not** end with `'le'` preceded by a consonant, and the group count is `> 1`, subtract `1` (silent trailing `'e'`).\n   - Guarantee the result is at least `1`.\n   - Return `(cleaned_word, vowel_count, consonant_count, estimated_syllables)`.\n",
+  "starter_code": "def estimate_syllables(raw_word: str) -> tuple[str, int, int, int]:\n    \"\"\"Return (cleaned_word, vowel_count, consonant_count, estimated_syllables).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def estimate_syllables(raw_word: str) -> tuple[str, int, int, int]:\n    if not isinstance(raw_word, str):\n        raise ValueError(\"raw_word must be a string\")\n\n    punct = \".,!?;:'\\\"()\"\n    cleaned = raw_word.strip().strip(punct).lower()\n    if not cleaned:\n        raise ValueError(\"word cannot be empty\")\n\n    for ch in cleaned:\n        if not (\"a\" <= ch <= \"z\"):\n            raise ValueError(\"word must contain only ASCII letters\")\n\n    vowels = set(\"aeiouy\")\n    vowel_count = 0\n    consonant_count = 0\n    groups = 0\n    in_vowel_group = False\n\n    for ch in cleaned:\n        if ch in vowels:\n            vowel_count += 1\n            if not in_vowel_group:\n                groups += 1\n                in_vowel_group = True\n        else:\n            consonant_count += 1\n            in_vowel_group = False\n\n    if cleaned.endswith(\"e\") and groups > 1:\n        ends_consonant_le = len(cleaned) >= 3 and cleaned.endswith(\"le\") and cleaned[-3] not in vowels\n        if not ends_consonant_le:\n            groups -= 1\n\n    syllables = max(1, groups)\n    return (cleaned, vowel_count, consonant_count, syllables)\n",
+  "tests_py": "import pytest\nfrom solution import estimate_syllables\n\n\ndef test_standard_and_silent_e_words():\n    assert estimate_syllables(\"  Cake! \") == (\"cake\", 2, 2, 1)\n    assert estimate_syllables(\"beautiful\") == (\"beautiful\", 5, 4, 3)\n    assert estimate_syllables(\"Python.\") == (\"python\", 2, 4, 2)\n\n\ndef test_consonant_le_ending_preserves_syllable():\n    assert estimate_syllables(\"table\") == (\"table\", 2, 3, 2)\n    assert estimate_syllables(\"apple\") == (\"apple\", 2, 3, 2)\n\n\ndef test_no_vowel_word_floors_at_one():\n    assert estimate_syllables(\"tsk\") == (\"tsk\", 0, 3, 1)\n\n\ndef test_invalid_words_raise():\n    with pytest.raises(ValueError):\n        estimate_syllables(\"   ... \")\n    with pytest.raises(ValueError):\n        estimate_syllables(\"hello-world\")\n    with pytest.raises(ValueError):\n        estimate_syllables(\"word2\")\n",
+  "hints": [
+    "Strip outer whitespace first, then strip outer punctuation characters, then lowercase.",
+    "Use an in_vowel_group boolean while scanning letters so adjacent vowels like 'eau' count as 1 group.",
+    "Before subtracting 1 for a trailing 'e', check whether len(cleaned) >= 3 and cleaned.endswith('le') and cleaned[-3] not in vowels."
+  ]
+}

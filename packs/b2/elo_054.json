@@ -1,0 +1,23 @@
+{
+  "id": "elo_054",
+  "slug": "anagram-cluster-ranker",
+  "title": "Anagram Cluster Ranker",
+  "elo": 933,
+  "mode": "build",
+  "estimated_minutes": 12,
+  "skills": [
+    "defaultdict-counter",
+    "dictionaries",
+    "sorting-key-functions",
+    "string-methods"
+  ],
+  "prompt_md": "# Anagram Cluster Ranker\n\nGroup words into canonical anagram clusters, ignoring case and non-alphabetic punctuation inside words.\n\n## Requirements\nImplement `rank_anagram_clusters(words: list[str], min_cluster_size: int = 2) -> list[list[str]]`:\n- Validate `words` is a list of strings and `min_cluster_size >= 1` (int, not bool); raise `ValueError` otherwise.\n- Normalize each word by stripping surrounding whitespace and lowercasing. Ignore entries that have no ASCII letters after removing non-alpha characters.\n- Deduplicate exact normalized words (keep each unique normalized word once).\n- Two words belong to the same anagram cluster if their sorted lowercase alphabetic characters match (e.g., `\"listen\"` and `\"silent\"`, or `\"dormitory\"` and `\"dirty room\"`).\n- Sort words within each cluster alphabetically.\n- Keep only clusters with `len(cluster) >= min_cluster_size`.\n- Sort the returned list of clusters by `(-len(cluster), cluster[0])`.\n",
+  "starter_code": "def rank_anagram_clusters(words: list[str], min_cluster_size: int = 2) -> list[list[str]]:\n    raise NotImplementedError\n",
+  "reference_solution": "from collections import defaultdict\n\n\ndef _normalize_word(raw: str) -> tuple[str, str] | None:\n    cleaned = raw.strip().lower()\n    letters = [ch for ch in cleaned if ch.isalpha()]\n    if not letters:\n        return None\n    signature = \"\".join(sorted(letters))\n    return signature, cleaned\n\n\ndef _validate_inputs(words: list[str], min_cluster_size: int) -> None:\n    if not isinstance(words, list) or not all(isinstance(w, str) for w in words):\n        raise ValueError(\"words must be a list of strings\")\n    if isinstance(min_cluster_size, bool) or not isinstance(min_cluster_size, int) or min_cluster_size < 1:\n        raise ValueError(\"min_cluster_size must be an integer >= 1\")\n\n\ndef rank_anagram_clusters(words: list[str], min_cluster_size: int = 2) -> list[list[str]]:\n    _validate_inputs(words, min_cluster_size)\n\n    groups: defaultdict[str, set[str]] = defaultdict(set)\n    for raw in words:\n        parsed = _normalize_word(raw)\n        if parsed is None:\n            continue\n        signature, cleaned = parsed\n        groups[signature].add(cleaned)\n\n    clusters: list[list[str]] = []\n    for members in groups.values():\n        if len(members) >= min_cluster_size:\n            clusters.append(sorted(members))\n\n    clusters.sort(key=lambda c: (-len(c), c[0]))\n    return clusters\n",
+  "tests_py": "import pytest\nfrom solution import rank_anagram_clusters\n\n\ndef test_groups_and_ranks_clusters():\n    words = [\"Eat\", \"tea\", \"ate\", \"tan\", \"nat\", \"bat\", \"TEA\", \"123\", \"  \"]\n    res = rank_anagram_clusters(words, min_cluster_size=2)\n    assert res == [[\"ate\", \"eat\", \"tea\"], [\"nat\", \"tan\"]]\n\n\ndef test_phrases_with_spaces_and_punctuation():\n    words = [\"Dormitory\", \"dirty room\", \"Astronomer\", \"moon starer!\", \"solo\"]\n    res = rank_anagram_clusters(words, min_cluster_size=2)\n    assert res == [[\"astronomer\", \"moon starer!\"], [\"dirty room\", \"dormitory\"]]\n\n\ndef test_min_cluster_size_one():\n    res = rank_anagram_clusters([\"b\", \"a\", \"a\"], min_cluster_size=1)\n    assert res == [[\"a\"], [\"b\"]]\n\n\ndef test_invalid_inputs():\n    with pytest.raises(ValueError):\n        rank_anagram_clusters([\"a\"], min_cluster_size=0)\n    with pytest.raises(ValueError):\n        rank_anagram_clusters([123])\n",
+  "hints": [
+    "Compute each word's anagram signature by filtering `ch.isalpha()` and sorting those characters.",
+    "Store members in a `defaultdict(set)` so duplicate inputs like `'Eat'` and `'eat'` are deduplicated automatically.",
+    "Sort each cluster alphabetically before sorting the outer list by `(-len(cluster), cluster[0])`."
+  ]
+}

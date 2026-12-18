@@ -1,0 +1,23 @@
+{
+  "id": "elo_015",
+  "slug": "roman-digit-decoder",
+  "title": "Strict Roman Numeral Decoder",
+  "elo": 543,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "string-methods",
+    "for-loops",
+    "conditionals",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `decode_roman(numeral)` that strictly validates and decodes a standard Roman numeral (`1` to `3999`) into an integer.\n\n### Requirements\n1. **Input normalization & character validation**:\n   - `numeral` must be a `str`. Strip outer whitespace and uppercase it.\n   - Reject empty strings or any character outside `I, V, X, L, C, D, M` with `ValueError`.\n2. **Strict Roman syntax rules**:\n   - `V`, `L`, and `D` can never be repeated consecutively (`VV`, `LL`, `DD` are invalid).\n   - `I`, `X`, `C`, and `M` can repeat at most 3 times consecutively (`IIII`, `XXXX`, `CCCC`, `MMMM` are invalid).\n   - Subtractive pairs are allowed **only** for `IV`, `IX`, `XL`, `XC`, `CD`, and `CM`. Any other smaller-before-larger pair (e.g. `IL`, `IC`, `VX`, `XM`) must raise `ValueError`.\n   - Furthermore, the decoded integer must re-encode identically to the input canonical Roman numeral (catching invalid forms like `IIV` or `IVI` or `VIV`). Raise `ValueError` if non-canonical.\n3. **Return value**:\n   - Return the decoded `int` in `[1, 3999]`.\n",
+  "starter_code": "def decode_roman(numeral: str) -> int:\n    \"\"\"Strictly validate and decode a canonical Roman numeral (1..3999).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def decode_roman(numeral: str) -> int:\n    if not isinstance(numeral, str):\n        raise ValueError(\"numeral must be a string\")\n\n    text = numeral.strip().upper()\n    if not text:\n        raise ValueError(\"numeral cannot be empty\")\n\n    values = {\"I\": 1, \"V\": 5, \"X\": 10, \"L\": 50, \"C\": 100, \"D\": 500, \"M\": 1000}\n    valid_pairs = {\"IV\", \"IX\", \"XL\", \"XC\", \"CD\", \"CM\"}\n\n    for ch in text:\n        if ch not in values:\n            raise ValueError(\"invalid Roman numeral character\")\n\n    total = 0\n    i = 0\n    while i < len(text):\n        curr = values[text[i]]\n        if i + 1 < len(text) and curr < values[text[i + 1]]:\n            pair = text[i : i + 2]\n            if pair not in valid_pairs:\n                raise ValueError(\"invalid subtractive pair\")\n            total += values[text[i + 1]] - curr\n            i += 2\n        else:\n            total += curr\n            i += 1\n\n    if not (1 <= total <= 3999):\n        raise ValueError(\"decoded value out of range\")\n\n    encode_table = [\n        (1000, \"M\"), (900, \"CM\"), (500, \"D\"), (400, \"CD\"),\n        (100, \"C\"), (90, \"XC\"), (50, \"L\"), (40, \"XL\"),\n        (10, \"X\"), (9, \"IX\"), (5, \"V\"), (4, \"IV\"), (1, \"I\"),\n    ]\n    rem = total\n    canonical = []\n    for val, sym in encode_table:\n        while rem >= val:\n            canonical.append(sym)\n            rem -= val\n\n    if \"\".join(canonical) != text:\n        raise ValueError(\"non-canonical Roman numeral\")\n\n    return total\n",
+  "tests_py": "import pytest\nfrom solution import decode_roman\n\n\ndef test_standard_and_subtractive_numerals():\n    assert decode_roman(\"XIV\") == 14\n    assert decode_roman(\"  mcmxciv \") == 1994\n    assert decode_roman(\"MMMCMXCIX\") == 3999\n    assert decode_roman(\"I\") == 1\n\n\ndef test_rejects_illegal_repetitions_and_pairs():\n    with pytest.raises(ValueError):\n        decode_roman(\"IIII\")\n    with pytest.raises(ValueError):\n        decode_roman(\"VV\")\n    with pytest.raises(ValueError):\n        decode_roman(\"IC\")\n    with pytest.raises(ValueError):\n        decode_roman(\"VX\")\n\n\ndef test_rejects_non_canonical_combinations():\n    with pytest.raises(ValueError):\n        decode_roman(\"IIV\")\n    with pytest.raises(ValueError):\n        decode_roman(\"IVI\")\n    with pytest.raises(ValueError):\n        decode_roman(\"VIV\")\n\n\ndef test_rejects_empty_and_invalid_chars():\n    with pytest.raises(ValueError):\n        decode_roman(\"\")\n    with pytest.raises(ValueError):\n        decode_roman(\"MCMA\")\n",
+  "hints": [
+    "Walk through the string with an index i; when values[text[i]] < values[text[i + 1]], verify the two-letter slice is in the 6 legal subtractive pairs.",
+    "A clean way to guarantee strict canonical Roman syntax (blocking 'IIV', 'IVI', 'IIII', 'VV', etc.) is to re-encode the decoded integer and verify it equals text.",
+    "Remember to strip whitespace and uppercase the input before checking characters."
+  ]
+}

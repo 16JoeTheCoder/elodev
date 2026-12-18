@@ -1,0 +1,23 @@
+{
+  "id": "elo_038",
+  "slug": "chunk-paginator-slice",
+  "title": "List Slice Paginator",
+  "elo": 779,
+  "mode": "build",
+  "estimated_minutes": 10,
+  "skills": [
+    "lists",
+    "slicing",
+    "arithmetic-math",
+    "boolean-logic"
+  ],
+  "prompt_md": "Write a function `paginate_items(items, page, page_size)` that returns a 1-indexed page slice along with pagination metadata.\n\n### Requirements\n1. **Input validation**:\n   - `items` must be a `list` (may be empty).\n   - `page` must be an `int` (not `bool`) with `page >= 1`.\n   - `page_size` must be an `int` (not `bool`) with `page_size >= 1`. Raise `ValueError` otherwise.\n2. **Pagination calculations**:\n   - `total_pages = (len(items) + page_size - 1) // page_size` (which is `0` when `items` is empty).\n   - If `total_pages == 0` or `page > total_pages`, `page_items` is `[]`.\n   - Otherwise, `start = (page - 1) * page_size`, `end = start + page_size`, and `page_items = items[start:end]` (a new list slice).\n3. **Navigation flags & return value**:\n   - `has_prev`: `True` if `total_pages > 0` and `page > 1` and `page <= total_pages`, else `False`.\n   - `has_next`: `True` if `total_pages > 0` and `page < total_pages`, else `False`.\n   - Return `(page_items, total_pages, has_prev, has_next)`.\n",
+  "starter_code": "def paginate_items(items: list, page: int, page_size: int) -> tuple[list, int, bool, bool]:\n    \"\"\"Return (page_items, total_pages, has_prev, has_next) for 1-indexed page.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def paginate_items(items: list, page: int, page_size: int) -> tuple[list, int, bool, bool]:\n    if not isinstance(items, list):\n        raise ValueError(\"items must be a list\")\n    if type(page) is not int or page < 1:\n        raise ValueError(\"page must be an integer >= 1\")\n    if type(page_size) is not int or page_size < 1:\n        raise ValueError(\"page_size must be an integer >= 1\")\n\n    n = len(items)\n    total_pages = (n + page_size - 1) // page_size\n\n    if total_pages == 0 or page > total_pages:\n        return ([], total_pages, False, False)\n\n    start = (page - 1) * page_size\n    end = start + page_size\n    page_items = items[start:end]\n    has_prev = page > 1\n    has_next = page < total_pages\n    return (page_items, total_pages, has_prev, has_next)\n",
+  "tests_py": "import pytest\nfrom solution import paginate_items\n\n\ndef test_first_middle_and_last_pages():\n    data = [10, 20, 30, 40, 50]\n    assert paginate_items(data, 1, 2) == ([10, 20], 3, False, True)\n    assert paginate_items(data, 2, 2) == ([30, 40], 3, True, True)\n    assert paginate_items(data, 3, 2) == ([50], 3, True, False)\n\n\ndef test_out_of_bounds_page_and_empty_items():\n    assert paginate_items([1, 2, 3], 5, 2) == ([], 2, False, False)\n    assert paginate_items([], 1, 10) == ([], 0, False, False)\n\n\ndef test_exact_multiple_page_size():\n    assert paginate_items([\"a\", \"b\", \"c\", \"d\"], 2, 2) == ([\"c\", \"d\"], 2, True, False)\n\n\ndef test_invalid_arguments_raise():\n    with pytest.raises(ValueError):\n        paginate_items((1, 2, 3), 1, 2)\n    with pytest.raises(ValueError):\n        paginate_items([1, 2], 0, 2)\n    with pytest.raises(ValueError):\n        paginate_items([1, 2], 1, 0)\n    with pytest.raises(ValueError):\n        paginate_items([1, 2], True, 2)\n",
+  "hints": [
+    "Use ceiling integer division (len(items) + page_size - 1) // page_size, which naturally evaluates to 0 when items is empty.",
+    "When total_pages == 0 or page > total_pages, return ([], total_pages, False, False) immediately.",
+    "For valid pages, start = (page - 1) * page_size and end = start + page_size."
+  ]
+}

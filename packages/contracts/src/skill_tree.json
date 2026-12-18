@@ -1,0 +1,615 @@
+{
+  "version": "1.0.0",
+  "excluded": [
+    "f-strings"
+  ],
+  "nodes": [
+    {
+      "id": "variables-types",
+      "label": "Variables & Types",
+      "prereqs": [],
+      "tier": 0,
+      "minElo": 400,
+      "problemCount": 1
+    },
+    {
+      "id": "arithmetic-math",
+      "label": "Arithmetic",
+      "prereqs": [
+        "variables-types"
+      ],
+      "tier": 1,
+      "minElo": 400,
+      "problemCount": 31
+    },
+    {
+      "id": "string-methods",
+      "label": "String Methods",
+      "prereqs": [
+        "variables-types"
+      ],
+      "tier": 1,
+      "minElo": 410,
+      "problemCount": 29
+    },
+    {
+      "id": "conditionals",
+      "label": "Conditionals",
+      "prereqs": [
+        "variables-types"
+      ],
+      "tier": 1,
+      "minElo": 400,
+      "problemCount": 30
+    },
+    {
+      "id": "boolean-logic",
+      "label": "Boolean Logic",
+      "prereqs": [
+        "conditionals"
+      ],
+      "tier": 2,
+      "minElo": 431,
+      "problemCount": 6
+    },
+    {
+      "id": "for-loops",
+      "label": "For Loops",
+      "prereqs": [
+        "conditionals"
+      ],
+      "tier": 2,
+      "minElo": 410,
+      "problemCount": 23
+    },
+    {
+      "id": "slicing",
+      "label": "Slicing",
+      "prereqs": [
+        "string-methods"
+      ],
+      "tier": 2,
+      "minElo": 420,
+      "problemCount": 8
+    },
+    {
+      "id": "input-validation",
+      "label": "Input Validation",
+      "prereqs": [
+        "conditionals",
+        "string-methods"
+      ],
+      "tier": 2,
+      "minElo": 400,
+      "problemCount": 86
+    },
+    {
+      "id": "lists",
+      "label": "Lists",
+      "prereqs": [
+        "for-loops"
+      ],
+      "tier": 3,
+      "minElo": 451,
+      "problemCount": 35
+    },
+    {
+      "id": "tuples",
+      "label": "Tuples",
+      "prereqs": [
+        "lists"
+      ],
+      "tier": 4,
+      "minElo": 461,
+      "problemCount": 15
+    },
+    {
+      "id": "while-loops",
+      "label": "While Loops",
+      "prereqs": [
+        "for-loops",
+        "boolean-logic"
+      ],
+      "tier": 3,
+      "minElo": 605,
+      "problemCount": 6
+    },
+    {
+      "id": "loop-control",
+      "label": "Loop Control",
+      "prereqs": [
+        "while-loops"
+      ],
+      "tier": 4,
+      "minElo": 605,
+      "problemCount": 1
+    },
+    {
+      "id": "list-methods",
+      "label": "List Methods",
+      "prereqs": [
+        "lists"
+      ],
+      "tier": 4,
+      "minElo": 687,
+      "problemCount": 3
+    },
+    {
+      "id": "try-except",
+      "label": "try / except",
+      "prereqs": [
+        "input-validation"
+      ],
+      "tier": 3,
+      "minElo": 800,
+      "problemCount": 11
+    },
+    {
+      "id": "custom-exceptions",
+      "label": "Custom Exceptions",
+      "prereqs": [
+        "try-except"
+      ],
+      "tier": 4,
+      "minElo": 800,
+      "problemCount": 16
+    },
+    {
+      "id": "dictionaries",
+      "label": "Dictionaries",
+      "prereqs": [
+        "lists"
+      ],
+      "tier": 4,
+      "minElo": 810,
+      "problemCount": 48
+    },
+    {
+      "id": "sets",
+      "label": "Sets",
+      "prereqs": [
+        "dictionaries"
+      ],
+      "tier": 5,
+      "minElo": 913,
+      "problemCount": 19
+    },
+    {
+      "id": "defaultdict-counter",
+      "label": "defaultdict & Counter",
+      "prereqs": [
+        "dictionaries"
+      ],
+      "tier": 5,
+      "minElo": 902,
+      "problemCount": 14
+    },
+    {
+      "id": "functions-scope",
+      "label": "Functions Scope",
+      "prereqs": [
+        "lists"
+      ],
+      "tier": 4,
+      "minElo": 923,
+      "problemCount": 7
+    },
+    {
+      "id": "sorting-key-functions",
+      "label": "Sorting & Key Functions",
+      "prereqs": [
+        "lists",
+        "tuples"
+      ],
+      "tier": 5,
+      "minElo": 902,
+      "problemCount": 20
+    },
+    {
+      "id": "dict-comprehension",
+      "label": "Dict Comprehension",
+      "prereqs": [
+        "dictionaries"
+      ],
+      "tier": 5,
+      "minElo": 943,
+      "problemCount": 11
+    },
+    {
+      "id": "set-comprehension",
+      "label": "Set Comprehension",
+      "prereqs": [
+        "sets"
+      ],
+      "tier": 6,
+      "minElo": 954,
+      "problemCount": 6
+    },
+    {
+      "id": "list-comprehension",
+      "label": "List Comprehension",
+      "prereqs": [
+        "lists"
+      ],
+      "tier": 4,
+      "minElo": 1210,
+      "problemCount": 13
+    },
+    {
+      "id": "edge-case-testing",
+      "label": "Edge Case Testing",
+      "prereqs": [
+        "input-validation"
+      ],
+      "tier": 3,
+      "minElo": 820,
+      "problemCount": 21
+    },
+    {
+      "id": "stdlib-datetime",
+      "label": "stdlib: datetime",
+      "prereqs": [
+        "string-methods",
+        "try-except"
+      ],
+      "tier": 4,
+      "minElo": 1005,
+      "problemCount": 13
+    },
+    {
+      "id": "stdlib-random",
+      "label": "stdlib: random",
+      "prereqs": [
+        "lists"
+      ],
+      "tier": 4,
+      "minElo": 1046,
+      "problemCount": 2
+    },
+    {
+      "id": "stdlib-statistics",
+      "label": "stdlib: statistics",
+      "prereqs": [
+        "lists",
+        "arithmetic-math"
+      ],
+      "tier": 4,
+      "minElo": 1025,
+      "problemCount": 4
+    },
+    {
+      "id": "stdlib-itertools",
+      "label": "stdlib: itertools",
+      "prereqs": [
+        "lists",
+        "tuples"
+      ],
+      "tier": 5,
+      "minElo": 1056,
+      "problemCount": 6
+    },
+    {
+      "id": "unit-testing",
+      "label": "Unit Testing",
+      "prereqs": [
+        "functions-scope",
+        "edge-case-testing"
+      ],
+      "tier": 5,
+      "minElo": 1107,
+      "problemCount": 7
+    },
+    {
+      "id": "file-io",
+      "label": "File I/O",
+      "prereqs": [
+        "try-except",
+        "string-methods"
+      ],
+      "tier": 4,
+      "minElo": 1200,
+      "problemCount": 28
+    },
+    {
+      "id": "pathlib",
+      "label": "Pathlib",
+      "prereqs": [
+        "file-io"
+      ],
+      "tier": 5,
+      "minElo": 1200,
+      "problemCount": 11
+    },
+    {
+      "id": "csv-io",
+      "label": "CSV I/O",
+      "prereqs": [
+        "file-io"
+      ],
+      "tier": 5,
+      "minElo": 1210,
+      "problemCount": 10
+    },
+    {
+      "id": "json-io",
+      "label": "JSON I/O",
+      "prereqs": [
+        "file-io",
+        "dictionaries"
+      ],
+      "tier": 5,
+      "minElo": 1220,
+      "problemCount": 14
+    },
+    {
+      "id": "regex-matching",
+      "label": "Regex Matching",
+      "prereqs": [
+        "string-methods"
+      ],
+      "tier": 2,
+      "minElo": 1231,
+      "problemCount": 9
+    },
+    {
+      "id": "regex-groups",
+      "label": "Regex Groups",
+      "prereqs": [
+        "regex-matching"
+      ],
+      "tier": 3,
+      "minElo": 1261,
+      "problemCount": 17
+    },
+    {
+      "id": "regex-substitution",
+      "label": "Regex Substitution",
+      "prereqs": [
+        "regex-groups"
+      ],
+      "tier": 4,
+      "minElo": 1282,
+      "problemCount": 9
+    },
+    {
+      "id": "classes-oop",
+      "label": "Classes & OOP",
+      "prereqs": [
+        "functions-scope",
+        "dictionaries"
+      ],
+      "tier": 5,
+      "minElo": 1600,
+      "problemCount": 26
+    },
+    {
+      "id": "inheritance-polymorphism",
+      "label": "Inheritance & Polymorphism",
+      "prereqs": [
+        "classes-oop"
+      ],
+      "tier": 6,
+      "minElo": 1641,
+      "problemCount": 3
+    },
+    {
+      "id": "properties-descriptors",
+      "label": "Properties & Descriptors",
+      "prereqs": [
+        "classes-oop"
+      ],
+      "tier": 6,
+      "minElo": 1600,
+      "problemCount": 5
+    },
+    {
+      "id": "dunder-methods",
+      "label": "Dunder Methods",
+      "prereqs": [
+        "classes-oop"
+      ],
+      "tier": 6,
+      "minElo": 1620,
+      "problemCount": 4
+    },
+    {
+      "id": "dataclasses",
+      "label": "Dataclasses",
+      "prereqs": [
+        "classes-oop"
+      ],
+      "tier": 6,
+      "minElo": 1631,
+      "problemCount": 2
+    },
+    {
+      "id": "iterators",
+      "label": "Iterators",
+      "prereqs": [
+        "dunder-methods"
+      ],
+      "tier": 7,
+      "minElo": 1713,
+      "problemCount": 3
+    },
+    {
+      "id": "generators",
+      "label": "Generators",
+      "prereqs": [
+        "functions-scope",
+        "list-comprehension"
+      ],
+      "tier": 5,
+      "minElo": 1702,
+      "problemCount": 9
+    },
+    {
+      "id": "decorators",
+      "label": "Decorators",
+      "prereqs": [
+        "functions-scope"
+      ],
+      "tier": 5,
+      "minElo": 1805,
+      "problemCount": 11
+    },
+    {
+      "id": "context-managers",
+      "label": "Context Managers",
+      "prereqs": [
+        "classes-oop",
+        "try-except"
+      ],
+      "tier": 6,
+      "minElo": 1733,
+      "problemCount": 3
+    },
+    {
+      "id": "type-annotations",
+      "label": "Type Annotations",
+      "prereqs": [
+        "functions-scope"
+      ],
+      "tier": 5,
+      "minElo": 1825,
+      "problemCount": 1
+    },
+    {
+      "id": "argparse-cli",
+      "label": "argparse CLI",
+      "prereqs": [
+        "type-annotations"
+      ],
+      "tier": 6,
+      "minElo": 1907,
+      "problemCount": 10
+    },
+    {
+      "id": "hash-maps",
+      "label": "Hash Maps",
+      "prereqs": [
+        "dictionaries",
+        "sets"
+      ],
+      "tier": 6,
+      "minElo": 1815,
+      "problemCount": 11
+    },
+    {
+      "id": "stacks-queues",
+      "label": "Stacks & Queues",
+      "prereqs": [
+        "list-methods"
+      ],
+      "tier": 5,
+      "minElo": 1702,
+      "problemCount": 9
+    },
+    {
+      "id": "sliding-window",
+      "label": "Sliding Window",
+      "prereqs": [
+        "lists",
+        "while-loops"
+      ],
+      "tier": 4,
+      "minElo": 1702,
+      "problemCount": 7
+    },
+    {
+      "id": "two-pointers",
+      "label": "Two Pointers",
+      "prereqs": [
+        "sliding-window"
+      ],
+      "tier": 5,
+      "minElo": 2038,
+      "problemCount": 5
+    },
+    {
+      "id": "heaps-priority-queue",
+      "label": "Heaps & Priority Queues",
+      "prereqs": [
+        "stacks-queues",
+        "sorting-key-functions"
+      ],
+      "tier": 6,
+      "minElo": 1743,
+      "problemCount": 6
+    },
+    {
+      "id": "binary-search",
+      "label": "Binary Search",
+      "prereqs": [
+        "two-pointers",
+        "sorting-key-functions"
+      ],
+      "tier": 6,
+      "minElo": 2308,
+      "problemCount": 4
+    },
+    {
+      "id": "trees",
+      "label": "Trees",
+      "prereqs": [
+        "classes-oop",
+        "stacks-queues"
+      ],
+      "tier": 6,
+      "minElo": 1774,
+      "problemCount": 5
+    },
+    {
+      "id": "bfs-dfs",
+      "label": "BFS / DFS",
+      "prereqs": [
+        "trees"
+      ],
+      "tier": 7,
+      "minElo": 2256,
+      "problemCount": 6
+    },
+    {
+      "id": "graph-algorithms",
+      "label": "Graph Algorithms",
+      "prereqs": [
+        "bfs-dfs",
+        "heaps-priority-queue"
+      ],
+      "tier": 8,
+      "minElo": 1989,
+      "problemCount": 6
+    },
+    {
+      "id": "memoization",
+      "label": "Memoization",
+      "prereqs": [
+        "decorators",
+        "hash-maps"
+      ],
+      "tier": 7,
+      "minElo": 1815,
+      "problemCount": 3
+    },
+    {
+      "id": "dynamic-programming",
+      "label": "Dynamic Programming",
+      "prereqs": [
+        "memoization"
+      ],
+      "tier": 8,
+      "minElo": 2423,
+      "problemCount": 7
+    },
+    {
+      "id": "backtracking",
+      "label": "Backtracking",
+      "prereqs": [
+        "stacks-queues"
+      ],
+      "tier": 6,
+      "minElo": 2038,
+      "problemCount": 3
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "elo_001",
+  "slug": "cafe-tip-splitter",
+  "title": "Cafe Bill & Tip Splitter",
+  "elo": 400,
+  "mode": "build",
+  "estimated_minutes": 6,
+  "skills": [
+    "variables-types",
+    "arithmetic-math",
+    "conditionals",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `split_cafe_bill(bill, diners, service_tier)` that calculates the total cafe bill (including tip and large-party gratuity) and each diner's share.\n\n### Requirements\n1. **Input validation & normalization**:\n   - `bill` may be an `int`, `float`, or numeric string optionally containing leading/trailing spaces and a leading `\"$\"` (e.g. `\" $48.50 \"`). Convert it to `float`; raise `ValueError` if it cannot be parsed or is `<= 0`.\n   - `diners` must be an `int` (not `bool`) with `diners >= 1`; otherwise raise `ValueError`.\n   - `service_tier` must be a string; strip whitespace and lowercase it. Valid tiers are `\"poor\"` (10% tip), `\"standard\"` (15% tip), and `\"great\"` (20% tip). Raise `ValueError` for any other value.\n2. **Core pricing rules**:\n   - Compute `tip_amount = bill_amount * tip_rate`.\n   - If `diners >= 6`, add an automatic 5% large-party service fee on `bill_amount` (not on the tip).\n   - `total = bill_amount + tip_amount + large_party_fee` and `per_person = total / diners`.\n3. **Return value**:\n   - Return a tuple `(round(total, 2), round(per_person, 2))`.\n",
+  "starter_code": "def split_cafe_bill(bill, diners: int, service_tier: str) -> tuple[float, float]:\n    \"\"\"Return (total_with_tip, per_person_share) rounded to 2 decimal places.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def split_cafe_bill(bill, diners: int, service_tier: str) -> tuple[float, float]:\n    if isinstance(bill, bool):\n        raise ValueError(\"bill must be a positive number\")\n    if isinstance(bill, str):\n        cleaned = bill.strip()\n        if cleaned.startswith(\"$\"):\n            cleaned = cleaned[1:].strip()\n        try:\n            bill_amount = float(cleaned)\n        except ValueError as exc:\n            raise ValueError(\"invalid bill string\") from exc\n    elif isinstance(bill, (int, float)):\n        bill_amount = float(bill)\n    else:\n        raise ValueError(\"unsupported bill type\")\n\n    if bill_amount <= 0:\n        raise ValueError(\"bill must be positive\")\n    if type(diners) is not int or diners < 1:\n        raise ValueError(\"diners must be an integer >= 1\")\n    if not isinstance(service_tier, str):\n        raise ValueError(\"service_tier must be a string\")\n\n    tier = service_tier.strip().lower()\n    if tier == \"poor\":\n        tip_rate = 0.10\n    elif tier == \"standard\":\n        tip_rate = 0.15\n    elif tier == \"great\":\n        tip_rate = 0.20\n    else:\n        raise ValueError(\"unknown service tier\")\n\n    tip_amount = bill_amount * tip_rate\n    large_party_fee = bill_amount * 0.05 if diners >= 6 else 0.0\n    total = bill_amount + tip_amount + large_party_fee\n    per_person = total / diners\n    return (round(total, 2), round(per_person, 2))\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import split_cafe_bill\n\n\ndef test_standard_numeric_bill():\n    total, share = split_cafe_bill(100, 4, \"standard\")\n    assert math.isclose(total, 115.0, abs_tol=1e-9)\n    assert math.isclose(share, 28.75, abs_tol=1e-9)\n\n\ndef test_string_currency_and_case_normalization():\n    total, share = split_cafe_bill(\" $80.00 \", 2, \"  GrEaT \")\n    assert math.isclose(total, 96.0, abs_tol=1e-9)\n    assert math.isclose(share, 48.0, abs_tol=1e-9)\n\n\ndef test_large_party_surcharge_applies_at_six_diners():\n    total, share = split_cafe_bill(200.0, 6, \"poor\")\n    assert math.isclose(total, 230.0, abs_tol=1e-9)\n    assert math.isclose(share, 38.33, abs_tol=1e-9)\n\n\ndef test_invalid_inputs_raise_value_error():\n    with pytest.raises(ValueError):\n        split_cafe_bill(-10, 2, \"standard\")\n    with pytest.raises(ValueError):\n        split_cafe_bill(\"$abc\", 2, \"standard\")\n    with pytest.raises(ValueError):\n        split_cafe_bill(50, 0, \"great\")\n    with pytest.raises(ValueError):\n        split_cafe_bill(50, 2, \"amazing\")\n    with pytest.raises(ValueError):\n        split_cafe_bill(50, True, \"standard\")\n",
+  "hints": [
+    "Check for booleans explicitly because isinstance(True, int) is True in Python.",
+    "When bill is a string, strip spaces first, remove a single leading '$' if present, then convert with float().",
+    "Remember the 5% large-party fee applies to the base bill amount when diners >= 6, not on top of the tip."
+  ]
+}

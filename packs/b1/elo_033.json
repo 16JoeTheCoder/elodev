@@ -1,0 +1,23 @@
+{
+  "id": "elo_033",
+  "slug": "moving-average-smoother",
+  "title": "Sliding Window Moving Average",
+  "elo": 728,
+  "mode": "build",
+  "estimated_minutes": 10,
+  "skills": [
+    "lists",
+    "for-loops",
+    "slicing",
+    "arithmetic-math"
+  ],
+  "prompt_md": "Write a function `moving_average(values, window_size)` that computes a simple moving average across every contiguous window of length `window_size`.\n\n### Requirements\n1. **Input validation**:\n   - `values` must be a non-empty `list` of numeric values (`int` or `float`, none `bool`).\n   - `window_size` must be an `int` (not `bool`) satisfying `1 <= window_size <= len(values)`. Raise `ValueError` otherwise.\n2. **Rolling window computation**:\n   - For each contiguous slice of length `window_size`, compute its arithmetic mean rounded to 3 decimal places.\n   - Maintain a running window sum so the algorithm runs in $O(n)$ time even for large lists.\n   - Do not mutate `values`.\n3. **Return value**:\n   - Return `(averages, min_avg, max_avg)` where `averages` is the list of rounded window averages, and `min_avg`, `max_avg` are the minimum and maximum values in `averages`.\n",
+  "starter_code": "def moving_average(values: list[float], window_size: int) -> tuple[list[float], float, float]:\n    \"\"\"Return (window_averages, min_avg, max_avg) for contiguous windows of size window_size.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def moving_average(values: list[float], window_size: int) -> tuple[list[float], float, float]:\n    if not isinstance(values, list) or not values:\n        raise ValueError(\"values must be a non-empty list\")\n    if type(window_size) is not int or not (1 <= window_size <= len(values)):\n        raise ValueError(\"window_size must be an integer in [1, len(values)]\")\n\n    nums = []\n    for v in values:\n        if isinstance(v, bool) or not isinstance(v, (int, float)):\n            raise ValueError(\"all values must be numeric\")\n        nums.append(float(v))\n\n    window_sum = sum(nums[:window_size])\n    averages = [round(window_sum / window_size, 3)]\n\n    for i in range(window_size, len(nums)):\n        window_sum += nums[i] - nums[i - window_size]\n        averages.append(round(window_sum / window_size, 3))\n\n    return (averages, min(averages), max(averages))\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import moving_average\n\n\ndef test_standard_window_and_extremes():\n    avgs, lo, hi = moving_average([10, 20, 30, 40, 20], 3)\n    assert avgs == pytest.approx([20.0, 30.0, 30.0], abs=1e-9)\n    assert math.isclose(lo, 20.0, abs_tol=1e-9)\n    assert math.isclose(hi, 30.0, abs_tol=1e-9)\n\n\ndef test_boundary_window_sizes():\n    avgs1, lo1, hi1 = moving_average([3, 1, 5], 1)\n    assert avgs1 == pytest.approx([3.0, 1.0, 5.0], abs=1e-9)\n    assert math.isclose(lo1, 1.0, abs_tol=1e-9)\n    assert math.isclose(hi1, 5.0, abs_tol=1e-9)\n\n    avgs_all, lo_all, hi_all = moving_average([1, 2, 4], 3)\n    assert avgs_all == pytest.approx([2.333], abs=1e-9)\n    assert math.isclose(lo_all, 2.333, abs_tol=1e-9)\n    assert math.isclose(hi_all, 2.333, abs_tol=1e-9)\n\n\ndef test_does_not_mutate_input():\n    data = [2, 4, 6, 8]\n    moving_average(data, 2)\n    assert data == [2, 4, 6, 8]\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        moving_average([], 1)\n    with pytest.raises(ValueError):\n        moving_average([1, 2], 3)\n    with pytest.raises(ValueError):\n        moving_average([1, 2], 0)\n    with pytest.raises(ValueError):\n        moving_average([1, True, 3], 2)\n",
+  "hints": [
+    "Compute the sum of the first window_size elements once, then slide forward by adding nums[i] and subtracting nums[i - window_size].",
+    "Round each window average to 3 decimal places before storing it so min(averages) and max(averages) match the returned list.",
+    "Remember to check both 1 <= window_size <= len(values) and that window_size is not a bool."
+  ]
+}

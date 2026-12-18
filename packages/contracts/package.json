@@ -1,0 +1,15 @@
+{
+  "name": "@elodev/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./elo": "./src/elo.ts",
+    "./skill_tree.json": "./src/skill_tree.json",
+    "./badges.json": "./src/badges.json"
+  }
+}

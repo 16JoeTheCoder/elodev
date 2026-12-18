@@ -1,0 +1,33 @@
+# fly deploy --config infra/sandbox/fly.toml --dockerfile infra/sandbox/Dockerfile
+# fly secrets set SANDBOX_SECRET=<same value as the Worker secret> -a elodev-sandbox
+app = "elodev-sandbox"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 4
+    hard_limit = 8
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-2x" # runner.py runs one submission per CPU
+  memory = "1gb"

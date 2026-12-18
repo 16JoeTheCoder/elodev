@@ -1,0 +1,23 @@
+{
+  "name": "elodev",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "build:web": "pnpm --filter @elodev/web build",
+    "build:desktop": "pnpm --filter @elodev/desktop build",
+    "tauri": "pnpm --filter @elodev/desktop tauri",
+    "smoke": "node tests/smoke_verify.mjs",
+    "cf:dev": "pnpm --filter @elodev/cloud dev",
+    "cf:deploy": "pnpm --filter @elodev/web build && pnpm --filter @elodev/cloud deploy"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "@types/node": "^26.6.12",
+    "fflate": "^0.8.4",
+    "wrangler": "^4.176.0"
+  }
+}

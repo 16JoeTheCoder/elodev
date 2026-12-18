@@ -1,0 +1,23 @@
+{
+  "id": "elo_021",
+  "slug": "collatz-trajectory-stats",
+  "title": "Collatz Trajectory Analyzer",
+  "elo": 605,
+  "mode": "build",
+  "estimated_minutes": 9,
+  "skills": [
+    "while-loops",
+    "loop-control",
+    "arithmetic-math",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `analyze_collatz(n, max_steps=1000)` that simulates the Collatz (`3n + 1`) trajectory from `n` and collects statistics.\n\n### Requirements\n1. **Input validation**:\n   - `n` must be a positive `int` (not `bool`, `n >= 1`).\n   - `max_steps` must be a non-negative `int` (not `bool`, `max_steps >= 0`). Raise `ValueError` otherwise.\n2. **Simulation rules**:\n   - Start at `current = n`, `steps = 0`, `peak = n`, and count how many **odd** values appear in the visited sequence (including the starting value `n` and the final value).\n   - While `current != 1` and `steps < max_steps`:\n     - If `current` is even, `current = current // 2`.\n     - Otherwise, `current = 3 * current + 1`.\n     - Increment `steps`, update `peak = max(peak, current)`, and update `odd_count` if `current % 2 == 1`.\n3. **Return value**:\n   - Return `(reached_one, steps, peak, odd_count)` where `reached_one` is `current == 1`.\n   - Note: for `n = 1`, `0` steps are taken, `reached_one = True`, `peak = 1`, `odd_count = 1`.\n",
+  "starter_code": "def analyze_collatz(n: int, max_steps: int = 1000) -> tuple[bool, int, int, int]:\n    \"\"\"Simulate Collatz from n and return (reached_one, steps, peak, odd_count).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def analyze_collatz(n: int, max_steps: int = 1000) -> tuple[bool, int, int, int]:\n    if type(n) is not int or n < 1:\n        raise ValueError(\"n must be an integer >= 1\")\n    if type(max_steps) is not int or max_steps < 0:\n        raise ValueError(\"max_steps must be an integer >= 0\")\n\n    current = n\n    steps = 0\n    peak = n\n    odd_count = 1 if current % 2 == 1 else 0\n\n    while current != 1 and steps < max_steps:\n        if current % 2 == 0:\n            current //= 2\n        else:\n            current = 3 * current + 1\n        steps += 1\n        if current > peak:\n            peak = current\n        if current % 2 == 1:\n            odd_count += 1\n\n    return (current == 1, steps, peak, odd_count)\n",
+  "tests_py": "import pytest\nfrom solution import analyze_collatz\n\n\ndef test_standard_trajectory():\n    # 6 -> 3 -> 10 -> 5 -> 16 -> 8 -> 4 -> 2 -> 1 (8 steps, peak 16, odds: 3, 5, 1)\n    assert analyze_collatz(6) == (True, 8, 16, 3)\n    assert analyze_collatz(1) == (True, 0, 1, 1)\n\n\ndef test_max_steps_truncation():\n    # 27 takes 111 steps; cap at 5: 27 -> 82 -> 41 -> 124 -> 62 -> 31\n    assert analyze_collatz(27, max_steps=5) == (False, 5, 124, 3)\n    assert analyze_collatz(6, max_steps=0) == (False, 0, 6, 0)\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        analyze_collatz(0)\n    with pytest.raises(ValueError):\n        analyze_collatz(-5)\n    with pytest.raises(ValueError):\n        analyze_collatz(5, max_steps=-1)\n    with pytest.raises(ValueError):\n        analyze_collatz(True)\n",
+  "hints": [
+    "Initialize odd_count to 1 if n % 2 == 1 else 0 before entering the while loop so the starting value is counted.",
+    "Use while current != 1 and steps < max_steps so both n == 1 and max_steps == 0 terminate cleanly.",
+    "Use integer division (current //= 2) rather than float division to preserve exact integers."
+  ]
+}

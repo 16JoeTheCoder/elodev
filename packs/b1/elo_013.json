@@ -1,0 +1,23 @@
+{
+  "id": "elo_013",
+  "slug": "semver-comparator",
+  "title": "Semantic Version Comparator",
+  "elo": 523,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "conditionals",
+    "tuples",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `compare_semver(v1, v2)` that parses and compares two strict `MAJOR.MINOR.PATCH` semantic version strings.\n\n### Requirements\n1. **Parsing & strict validation**:\n   - Both `v1` and `v2` must be strings. Strip leading/trailing whitespace.\n   - An optional single leading `\"v\"` or `\"V\"` is allowed (e.g. `\"v1.2.3\"`).\n   - After stripping the optional prefix, the version must split on `\".\"` into **exactly 3** parts (`major`, `minor`, `patch`).\n   - Each part must consist only of ASCII digits (`0`\u2013`9`), must not be empty, and must **not** have leading zeros unless the part is `\"0\"` itself (so `\"0.1.0\"` is valid, while `\"01.2.3\"` is invalid).\n   - Raise `ValueError` for any malformed version.\n2. **Comparison**:\n   - Compare `(major, minor, patch)` numerically (not lexicographically, so `\"1.10.0\" > \"1.2.0\"`).\n3. **Return value**:\n   - Return `-1` if `v1 < v2`, `0` if `v1 == v2`, and `1` if `v1 > v2`.\n",
+  "starter_code": "def compare_semver(v1: str, v2: str) -> int:\n    \"\"\"Compare two MAJOR.MINOR.PATCH strings; return -1, 0, or 1.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def _parse_version(raw: str) -> tuple[int, int, int]:\n    if not isinstance(raw, str):\n        raise ValueError(\"version must be a string\")\n    text = raw.strip()\n    if text.startswith((\"v\", \"V\")):\n        text = text[1:]\n    parts = text.split(\".\")\n    if len(parts) != 3:\n        raise ValueError(\"version must have exactly 3 dot-separated parts\")\n\n    nums = []\n    for part in parts:\n        if not part or not part.isdigit():\n            raise ValueError(\"version components must be non-negative integers\")\n        if len(part) > 1 and part[0] == \"0\":\n            raise ValueError(\"leading zeros are not allowed in semver\")\n        nums.append(int(part))\n    return (nums[0], nums[1], nums[2])\n\n\ndef compare_semver(v1: str, v2: str) -> int:\n    t1 = _parse_version(v1)\n    t2 = _parse_version(v2)\n    if t1 < t2:\n        return -1\n    if t1 > t2:\n        return 1\n    return 0\n",
+  "tests_py": "import pytest\nfrom solution import compare_semver\n\n\ndef test_numeric_comparison_over_lexicographic():\n    assert compare_semver(\"1.10.0\", \"1.2.0\") == 1\n    assert compare_semver(\"2.0.0\", \"10.0.0\") == -1\n    assert compare_semver(\"v1.2.3\", \"  V1.2.3 \") == 0\n\n\ndef test_zero_versions_allowed():\n    assert compare_semver(\"0.0.0\", \"0.0.1\") == -1\n    assert compare_semver(\"0.10.0\", \"0.10.0\") == 0\n\n\ndef test_rejects_leading_zeros_and_wrong_part_count():\n    with pytest.raises(ValueError):\n        compare_semver(\"01.0.0\", \"1.0.0\")\n    with pytest.raises(ValueError):\n        compare_semver(\"1.2\", \"1.2.0\")\n    with pytest.raises(ValueError):\n        compare_semver(\"1.2.3.4\", \"1.2.3\")\n\n\ndef test_rejects_non_numeric_and_double_prefix():\n    with pytest.raises(ValueError):\n        compare_semver(\"vv1.0.0\", \"1.0.0\")\n    with pytest.raises(ValueError):\n        compare_semver(\"1.2.3-alpha\", \"1.2.3\")\n",
+  "hints": [
+    "Write a small helper function to parse and validate one version string into a (major, minor, patch) tuple.",
+    "Reject leading zeros by checking: if len(part) > 1 and part[0] == '0': raise ValueError.",
+    "Python tuples compare element-by-element automatically, so comparing (m1, n1, p1) against (m2, n2, p2) handles all tiers."
+  ]
+}

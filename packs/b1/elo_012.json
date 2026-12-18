@@ -1,0 +1,23 @@
+{
+  "id": "elo_012",
+  "slug": "password-policy-auditor",
+  "title": "Password Strength Auditor",
+  "elo": 513,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "for-loops",
+    "conditionals",
+    "lists"
+  ],
+  "prompt_md": "Write a function `audit_password(password)` that checks a password against 6 security rules and assigns a strength tier.\n\n### Requirements\n1. **Input validation**:\n   - `password` must be a non-empty `str` with no whitespace characters (`ch.isspace()`). Raise `ValueError` if not a string, empty, or containing whitespace.\n2. **Rules to check (append rule key to `failed_rules` in this exact order if violated)**:\n   - `\"min_length\"`: length must be `>= 8`.\n   - `\"uppercase\"`: at least one ASCII uppercase letter (`A`–`Z`).\n   - `\"lowercase\"`: at least one ASCII lowercase letter (`a`–`z`).\n   - `\"digit\"`: at least one ASCII digit (`0`–`9`).\n   - `\"special\"`: at least one non-alphanumeric printable ASCII character (e.g. `!@#$%^&*()-_=+[]{}|;:,.<>?/`).\n   - `\"no_triple_repeat\"`: must not contain 3 or more identical consecutive characters (e.g. `\"aaa\"` or `\"111\"`).\n3. **Strength tier & return value**:\n   - `0` failed rules -> `\"strong\"`\n   - `1` or `2` failed rules -> `\"moderate\"`\n   - `3` or more failed rules -> `\"weak\"`\n   - Return `(tier, failed_rules)`.\n",
+  "starter_code": "def audit_password(password: str) -> tuple[str, list[str]]:\n    \"\"\"Audit password rules and return (strength_tier, failed_rules).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def audit_password(password: str) -> tuple[str, list[str]]:\n    if not isinstance(password, str) or not password:\n        raise ValueError(\"password must be a non-empty string\")\n    if any(ch.isspace() for ch in password):\n        raise ValueError(\"password must not contain whitespace\")\n\n    has_upper = False\n    has_lower = False\n    has_digit = False\n    has_special = False\n    has_triple = False\n\n    run_len = 1\n    for i, ch in enumerate(password):\n        if \"A\" <= ch <= \"Z\":\n            has_upper = True\n        elif \"a\" <= ch <= \"z\":\n            has_lower = True\n        elif \"0\" <= ch <= \"9\":\n            has_digit = True\n        else:\n            has_special = True\n\n        if i > 0 and ch == password[i - 1]:\n            run_len += 1\n            if run_len >= 3:\n                has_triple = True\n        else:\n            run_len = 1\n\n    failed = []\n    if len(password) < 8:\n        failed.append(\"min_length\")\n    if not has_upper:\n        failed.append(\"uppercase\")\n    if not has_lower:\n        failed.append(\"lowercase\")\n    if not has_digit:\n        failed.append(\"digit\")\n    if not has_special:\n        failed.append(\"special\")\n    if has_triple:\n        failed.append(\"no_triple_repeat\")\n\n    if len(failed) == 0:\n        tier = \"strong\"\n    elif len(failed) <= 2:\n        tier = \"moderate\"\n    else:\n        tier = \"weak\"\n\n    return (tier, failed)\n",
+  "tests_py": "import pytest\nfrom solution import audit_password\n\n\ndef test_strong_password():\n    assert audit_password(\"Secur3!Pass\") == (\"strong\", [])\n\n\ndef test_moderate_password_with_triple_repeat():\n    tier, failed = audit_password(\"Paaaass1!\")\n    assert tier == \"moderate\"\n    assert failed == [\"no_triple_repeat\"]\n\n\ndef test_weak_password_lists_missing_rules_in_order():\n    tier, failed = audit_password(\"abc\")\n    assert tier == \"weak\"\n    assert failed == [\"min_length\", \"uppercase\", \"digit\", \"special\"]\n\n\ndef test_whitespace_and_empty_raise():\n    with pytest.raises(ValueError):\n        audit_password(\"\")\n    with pytest.raises(ValueError):\n        audit_password(\"Pass 123!\")\n    with pytest.raises(ValueError):\n        audit_password(12345678)\n\n\ndef test_lowercase_rule_and_moderate_vs_weak_boundary():\n    tier_mod, failed_mod = audit_password(\"ALLCAPS1\")\n    assert tier_mod == \"moderate\"\n    assert failed_mod == [\"lowercase\", \"special\"]\n\n    tier_weak, failed_weak = audit_password(\"ALLCAPS\")\n    assert tier_weak == \"weak\"\n    assert failed_weak == [\"min_length\", \"lowercase\", \"digit\", \"special\"]\n",
+  "hints": [
+    "Reject empty strings, non-strings, and any password containing whitespace before running the rule checks.",
+    "Track a run_len counter as you iterate through characters to detect 3+ consecutive identical characters.",
+    "Append violated rule names in the exact required order and determine tier from len(failed)."
+  ]
+}

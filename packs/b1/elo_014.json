@@ -1,0 +1,23 @@
+{
+  "id": "elo_014",
+  "slug": "date-calendar-validator",
+  "title": "ISO Date Validator & Day-of-Year",
+  "elo": 533,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "conditionals",
+    "boolean-logic",
+    "lists"
+  ],
+  "prompt_md": "Write a function `parse_iso_date(date_str)` that validates a `\"YYYY-MM-DD\"` date string using Gregorian leap-year rules (without using `datetime`) and computes the day of the year.\n\n### Requirements\n1. **Format & range validation**:\n   - `date_str` must be a `str` (strip outer whitespace) with format `\"YYYY-MM-DD\"` (exact lengths 4, 2, 2, all digits).\n   - `year` must be in `[1900, 2100]`, `month` in `[1, 12]`, and `day` must be valid for that month and year. Raise `ValueError` otherwise.\n2. **Gregorian leap-year rule**:\n   - A year is a leap year if divisible by 400, OR (divisible by 4 and not divisible by 100).\n   - February has 29 days in a leap year and 28 otherwise.\n3. **Day-of-year calculation & return value**:\n   - Compute `day_of_year` (1 for Jan 1, up to 365 or 366 for Dec 31) by summing days in preceding months plus `day`.\n   - Return `(year, month, day, day_of_year, is_leap)`.\n",
+  "starter_code": "def parse_iso_date(date_str: str) -> tuple[int, int, int, int, bool]:\n    \"\"\"Validate YYYY-MM-DD and return (year, month, day, day_of_year, is_leap).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def parse_iso_date(date_str: str) -> tuple[int, int, int, int, bool]:\n    if not isinstance(date_str, str):\n        raise ValueError(\"date_str must be a string\")\n\n    cleaned = date_str.strip()\n    parts = cleaned.split(\"-\")\n    if len(parts) != 3:\n        raise ValueError(\"date must be formatted as YYYY-MM-DD\")\n\n    y_str, m_str, d_str = parts\n    if len(y_str) != 4 or len(m_str) != 2 or len(d_str) != 2:\n        raise ValueError(\"date parts must have widths 4-2-2\")\n    if not (y_str.isdigit() and m_str.isdigit() and d_str.isdigit()):\n        raise ValueError(\"date parts must be numeric\")\n\n    year, month, day = int(y_str), int(m_str), int(d_str)\n    if not (1900 <= year <= 2100):\n        raise ValueError(\"year out of range [1900, 2100]\")\n    if not (1 <= month <= 12):\n        raise ValueError(\"month out of range [1, 12]\")\n\n    is_leap = (year % 400 == 0) or (year % 4 == 0 and year % 100 != 0)\n    month_days = [31, 29 if is_leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n\n    if not (1 <= day <= month_days[month - 1]):\n        raise ValueError(\"day out of range for given month/year\")\n\n    day_of_year = sum(month_days[: month - 1]) + day\n    return (year, month, day, day_of_year, is_leap)\n",
+  "tests_py": "import pytest\nfrom solution import parse_iso_date\n\n\ndef test_leap_year_feb_29_and_dec_31():\n    assert parse_iso_date(\"2024-02-29\") == (2024, 2, 29, 60, True)\n    assert parse_iso_date(\"2000-12-31\") == (2000, 12, 31, 366, True)\n\n\ndef test_century_non_leap_year():\n    assert parse_iso_date(\"1900-03-01\") == (1900, 3, 1, 60, False)\n    with pytest.raises(ValueError):\n        parse_iso_date(\"1900-02-29\")\n    with pytest.raises(ValueError):\n        parse_iso_date(\"2100-02-29\")\n\n\ndef test_invalid_calendar_days_and_ranges():\n    with pytest.raises(ValueError):\n        parse_iso_date(\"2025-04-31\")\n    with pytest.raises(ValueError):\n        parse_iso_date(\"2025-13-01\")\n    with pytest.raises(ValueError):\n        parse_iso_date(\"1899-12-31\")\n\n\ndef test_strict_width_and_format_check():\n    with pytest.raises(ValueError):\n        parse_iso_date(\"2025-3-5\")\n    with pytest.raises(ValueError):\n        parse_iso_date(\"2025/03/05\")\n",
+  "hints": [
+    "Check that splitting on '-' produces 3 parts of lengths 4, 2, and 2, each composed purely of digits.",
+    "Store the 12 month lengths in a list, setting index 1 (February) to 29 if is_leap else 28.",
+    "day_of_year is simply sum(month_days[:month - 1]) + day."
+  ]
+}

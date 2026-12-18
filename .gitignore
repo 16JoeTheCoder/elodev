@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+.wrangler/
+*.log
+apps/desktop/src-tauri/resources/python/
+apps/desktop/src-tauri/resources/elodev-core.zip
+apps/desktop/src-tauri/gen/
+.dev.vars
+.cargo/
+apps/desktop/src-tauri/vendor/

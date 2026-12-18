@@ -1,0 +1,77 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Elodev",
+  "version": "1.0.0",
+  "identifier": "com.josefyang.elodev",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "node src-tauri/scripts/fetch_libsodium.mjs && node src-tauri/scripts/fetch_python.mjs && node src-tauri/scripts/stage_root_pack.mjs && pnpm build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Elodev",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#050507",
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost http://127.0.0.1:11434 http://localhost:11434",
+        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src": "'self' https://fonts.gstatic.com",
+        "img-src": "'self' data:"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb"],
+    "createUpdaterArtifacts": true,
+    "publisher": "Josef Yang",
+    "category": "Education",
+    "shortDescription": "Offline-first Python practice with a chess-style rating",
+    "longDescription": "Elodev is an offline-first Python practice app: 200 curated problems, a bundled Python runtime, a skill tree, and a chess-style Elo rating that only goes up.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "resources/python/": "resources/python/",
+      "resources/elodev-core.zip": "resources/elodev-core.zip"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0"]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/josefyang/elodev/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE2RURBNjQxQkY2Q0RBNzUKUldSMTJteS9RYWJ0RmlsbVNraU5LZnhrSTlFVGluK0FFQ240M2s0N2NyREpibElJdGl2L1cxck4K",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

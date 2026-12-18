@@ -1,0 +1,105 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_id: ${{ steps.rel.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: rel
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = context.ref.startsWith('refs/tags/') ? context.ref.slice(10) : `v${require('./apps/desktop/src-tauri/tauri.conf.json').version}`;
+            // getReleaseByTag does not see drafts, so a re-run would create a second one.
+            const releases = await github.paginate(github.rest.repos.listReleases, { ...context.repo, per_page: 100 });
+            const existing = releases.find((r) => r.tag_name === tag);
+            if (existing) return existing.id;
+            const { data } = await github.rest.repos.createRelease({
+              ...context.repo, tag_name: tag, name: `Elodev ${tag}`, draft: true, prerelease: false,
+              body: 'Windows: Elodev_*_x64-setup.exe · Linux: sudo apt install ./Elodev_*_amd64.deb · Verify with SHA256SUMS.txt',
+            });
+            return data.id;
+
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: "--bundles nsis"
+          - platform: ubuntu-22.04
+            args: "--bundles deb"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Linux system deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev
+      - run: pnpm install --frozen-lockfile
+      - name: Stage libsodium (Windows), bundled Python, root pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          node apps/desktop/src-tauri/scripts/fetch_libsodium.mjs
+          node apps/desktop/src-tauri/scripts/fetch_python.mjs
+          node apps/desktop/src-tauri/scripts/stage_root_pack.mjs
+      - name: Rust tests (root pack deserialization, Elo engine)
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: ${{ matrix.args }}
+
+  checksums:
+    needs: [create-release, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Generate + upload SHA256SUMS.txt, publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+        run: |
+          set -euo pipefail
+          TAG=$(gh api "repos/$REPO/releases/$RELEASE_ID" --jq .tag_name)
+          mkdir dl && cd dl
+          gh release download "$TAG" -R "$REPO" -p '*.exe' -p '*.deb'
+          sha256sum * | tee SHA256SUMS.txt
+          gh release upload "$TAG" -R "$REPO" SHA256SUMS.txt --clobber
+          gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" -F draft=false >/dev/null

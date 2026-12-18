@@ -1,0 +1,23 @@
+{
+  "id": "elo_064",
+  "slug": "metric-anomaly-detector",
+  "title": "Z-Score Metric Anomaly Detector",
+  "elo": 1036,
+  "mode": "build",
+  "estimated_minutes": 14,
+  "skills": [
+    "stdlib-statistics",
+    "input-validation",
+    "dictionaries",
+    "edge-case-testing"
+  ],
+  "prompt_md": "# Z-Score Metric Anomaly Detector\n\nDetect statistical outliers in a numeric telemetry series using Python's `statistics` module.\n\n## Requirements\nImplement `detect_anomalies(values: list[float], z_threshold: float = 2.0) -> dict`:\n- Validate `values` is a non-empty list of finite numbers (no `bool`, `NaN`, or `inf`) and `z_threshold > 0` (finite, not `bool`); raise `ValueError` otherwise.\n- Compute `mean = statistics.mean(values)`, `median = statistics.median(values)`, and `stdev = statistics.stdev(values)` if `len(values) >= 2` else `0.0`.\n- An element at index `i` is an anomaly if `stdev > 0` and `abs((values[i] - mean) / stdev) > z_threshold`.\n  - If `len(values) < 2` or `stdev == 0.0` (constant series), there are zero anomalies.\n- Return:\n  - `\"mean\"`: `float`\n  - `\"median\"`: `float`\n  - `\"stdev\"`: `float`\n  - `\"anomalies\"`: list of `{\"index\": i, \"value\": float, \"z_score\": float}` (in ascending index order)\n  - `\"clean_values\"`: list of non-anomalous values (preserving original order).\n",
+  "starter_code": "def detect_anomalies(values: list[float], z_threshold: float = 2.0) -> dict:\n    raise NotImplementedError\n",
+  "reference_solution": "import math\nimport statistics\n\n\ndef detect_anomalies(values: list[float], z_threshold: float = 2.0) -> dict:\n    if not isinstance(values, list) or not values:\n        raise ValueError(\"values must be a non-empty list\")\n    if isinstance(z_threshold, bool) or not isinstance(z_threshold, (int, float)) or not math.isfinite(z_threshold) or z_threshold <= 0:\n        raise ValueError(\"z_threshold must be a positive finite number\")\n\n    nums: list[float] = []\n    for v in values:\n        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):\n            raise ValueError(f\"Invalid numeric value: {v!r}\")\n        nums.append(float(v))\n\n    mean_val = float(statistics.mean(nums))\n    median_val = float(statistics.median(nums))\n    stdev_val = float(statistics.stdev(nums)) if len(nums) >= 2 else 0.0\n\n    anomalies = []\n    clean_values = []\n    for idx, val in enumerate(nums):\n        if stdev_val > 0.0:\n            z = (val - mean_val) / stdev_val\n            if abs(z) > z_threshold:\n                anomalies.append({\"index\": idx, \"value\": val, \"z_score\": z})\n                continue\n        clean_values.append(val)\n\n    return {\n        \"mean\": mean_val,\n        \"median\": median_val,\n        \"stdev\": stdev_val,\n        \"anomalies\": anomalies,\n        \"clean_values\": clean_values,\n    }\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import detect_anomalies\n\n\ndef test_detects_clear_spike():\n    series = [10, 11, 10, 9, 10, 11, 10, 9, 10, 50]\n    res = detect_anomalies(series, z_threshold=2.0)\n    assert len(res[\"anomalies\"]) == 1\n    assert res[\"anomalies\"][0][\"index\"] == 9\n    assert math.isclose(res[\"anomalies\"][0][\"value\"], 50.0)\n    assert res[\"anomalies\"][0][\"z_score\"] > 2.0\n    assert len(res[\"clean_values\"]) == 9\n    assert math.isclose(res[\"median\"], 10.0)\n\n\ndef test_constant_and_single_element_series():\n    const_res = detect_anomalies([5.0, 5.0, 5.0])\n    assert math.isclose(const_res[\"stdev\"], 0.0)\n    assert const_res[\"anomalies\"] == []\n    assert const_res[\"clean_values\"] == [5.0, 5.0, 5.0]\n\n    single_res = detect_anomalies([42.0])\n    assert math.isclose(single_res[\"stdev\"], 0.0)\n    assert single_res[\"anomalies\"] == []\n\n\ndef test_validation_errors():\n    with pytest.raises(ValueError):\n        detect_anomalies([])\n    with pytest.raises(ValueError):\n        detect_anomalies([1.0, float(\"nan\")])\n    with pytest.raises(ValueError):\n        detect_anomalies([1.0, True])\n    with pytest.raises(ValueError):\n        detect_anomalies([1.0, 2.0], z_threshold=0)\n",
+  "hints": [
+    "`statistics.stdev` raises `StatisticsError` on a 1-element list, so check `len(nums) >= 2` first.",
+    "When `stdev == 0.0`, skip z-score division so constant series don't raise `ZeroDivisionError`.",
+    "Keep `z_score` signed (positive or negative) while comparing `abs(z) > z_threshold`."
+  ]
+}

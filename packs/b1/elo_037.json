@@ -1,0 +1,23 @@
+{
+  "id": "elo_037",
+  "slug": "matrix-grid-transposer",
+  "title": "Rectangular Matrix Transposer & Sums",
+  "elo": 769,
+  "mode": "build",
+  "estimated_minutes": 11,
+  "skills": [
+    "lists",
+    "for-loops",
+    "arithmetic-math",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `analyze_matrix(grid)` that validates a rectangular 2D numeric matrix, computes its transpose, and calculates both row sums and column sums without mutating the input.\n\n### Requirements\n1. **Input validation**:\n   - `grid` must be a non-empty `list` of non-empty `list`s.\n   - All rows must have the exact same length (reject ragged matrices with `ValueError`).\n   - Every cell must be an `int` or `float` (none `bool`). Raise `ValueError` otherwise.\n2. **Computations**:\n   - `transposed`: a new 2D list with dimensions `cols x rows` where `transposed[c][r] == grid[r][c]`.\n   - `row_sums`: a list of length `rows` containing the sum of each row of `grid`.\n   - `col_sums`: a list of length `cols` containing the sum of each column of `grid` (equivalently, each row of `transposed`).\n3. **Return value**:\n   - Return `(transposed, row_sums, col_sums)`. Do not mutate `grid` or share row list references with `grid`.\n",
+  "starter_code": "def analyze_matrix(grid: list[list[float]]) -> tuple[list[list[float]], list[float], list[float]]:\n    \"\"\"Return (transposed_matrix, row_sums, col_sums) for a rectangular numeric matrix.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def analyze_matrix(grid: list[list[float]]) -> tuple[list[list[float]], list[float], list[float]]:\n    if not isinstance(grid, list) or not grid:\n        raise ValueError(\"grid must be a non-empty 2D list\")\n\n    first_row = grid[0]\n    if not isinstance(first_row, list) or not first_row:\n        raise ValueError(\"each row must be a non-empty list\")\n\n    num_cols = len(first_row)\n    for row in grid:\n        if not isinstance(row, list) or len(row) != num_cols:\n            raise ValueError(\"all rows must be lists of equal length\")\n        for cell in row:\n            if isinstance(cell, bool) or not isinstance(cell, (int, float)):\n                raise ValueError(\"all matrix cells must be numeric\")\n\n    num_rows = len(grid)\n    transposed = []\n    for c in range(num_cols):\n        new_row = []\n        for r in range(num_rows):\n            new_row.append(grid[r][c])\n        transposed.append(new_row)\n\n    row_sums = [sum(row) for row in grid]\n    col_sums = [sum(col) for col in transposed]\n    return (transposed, row_sums, col_sums)\n",
+  "tests_py": "import pytest\nfrom solution import analyze_matrix\n\n\ndef test_rectangular_2x3_matrix():\n    grid = [[1, 2, 3], [4, 5, 6]]\n    t, r_sums, c_sums = analyze_matrix(grid)\n    assert t == [[1, 4], [2, 5], [3, 6]]\n    assert r_sums == [6, 15]\n    assert c_sums == [5, 7, 9]\n\n\ndef test_single_cell_and_non_mutation():\n    grid = [[7]]\n    t, r_sums, c_sums = analyze_matrix(grid)\n    assert t == [[7]]\n    assert r_sums == [7]\n    assert c_sums == [7]\n    t[0][0] = 99\n    assert grid == [[7]]\n\n\ndef test_rejects_ragged_and_empty_matrices():\n    with pytest.raises(ValueError):\n        analyze_matrix([])\n    with pytest.raises(ValueError):\n        analyze_matrix([[]])\n    with pytest.raises(ValueError):\n        analyze_matrix([[1, 2], [3]])\n\n\ndef test_rejects_non_numeric_cells():\n    with pytest.raises(ValueError):\n        analyze_matrix([[1, \"2\"], [3, 4]])\n    with pytest.raises(ValueError):\n        analyze_matrix([[1, True]])\n",
+  "hints": [
+    "Check len(row) == len(grid[0]) for every row to catch ragged matrices before building the transpose.",
+    "Build transposed with nested loops over c in range(num_cols) and r in range(num_rows) so every inner list is freshly allocated.",
+    "Once transposed is built, col_sums is just [sum(col) for col in transposed]."
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "elo_006",
+  "slug": "movie-ticket-pricer",
+  "title": "Cinema Ticket Pricer",
+  "elo": 451,
+  "mode": "build",
+  "estimated_minutes": 7,
+  "skills": [
+    "conditionals",
+    "boolean-logic",
+    "lists",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `price_movie_ticket(age, showtime_hour, day, is_3d=False)` that determines a cinema ticket price and the list of pricing adjustments applied.\n\n### Requirements\n1. **Input validation**:\n   - `age`: `int` (not `bool`) in `[0, 120]`.\n   - `showtime_hour`: `int` (not `bool`) in `[0, 23]`.\n   - `day`: `str` (strip & lowercase) in `{\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\"}`.\n   - `is_3d`: `bool`. Raise `ValueError` for any invalid input.\n2. **Base pricing by age**:\n   - `age < 5`: free (`0.0`), return `(0.0, [\"infant_free\"])` immediately regardless of showtime, day, or 3D.\n   - `5 <= age <= 12`: `$8.00` (`\"child\"`)\n   - `13 <= age <= 64`: `$14.00` (`\"adult\"`)\n   - `age >= 65`: `$9.50` (`\"senior\"`)\n3. **Adjustments (in order, appending tag when applied)**:\n   - **Matinee**: if `showtime_hour < 17`, subtract `$2.50` and append `\"matinee\"`.\n   - **Weekend**: if `day` in `(\"fri\", \"sat\", \"sun\")`, add `$2.00` and append `\"weekend\"`.\n   - **3D surcharge**: if `is_3d` is `True`, add `$3.50` and append `\"3d\"`.\n   - Return `(round(price, 2), tags)`.\n",
+  "starter_code": "def price_movie_ticket(age: int, showtime_hour: int, day: str, is_3d: bool = False) -> tuple[float, list[str]]:\n    \"\"\"Return (ticket_price, applied_tags) for a cinema ticket.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def price_movie_ticket(age: int, showtime_hour: int, day: str, is_3d: bool = False) -> tuple[float, list[str]]:\n    if type(age) is not int or not (0 <= age <= 120):\n        raise ValueError(\"age must be an int between 0 and 120\")\n    if type(showtime_hour) is not int or not (0 <= showtime_hour <= 23):\n        raise ValueError(\"showtime_hour must be an int between 0 and 23\")\n    if not isinstance(day, str):\n        raise ValueError(\"day must be a string\")\n    if type(is_3d) is not bool:\n        raise ValueError(\"is_3d must be a boolean\")\n\n    norm_day = day.strip().lower()\n    valid_days = (\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")\n    if norm_day not in valid_days:\n        raise ValueError(\"invalid day abbreviation\")\n\n    if age < 5:\n        return (0.0, [\"infant_free\"])\n\n    tags = []\n    if age <= 12:\n        price = 8.0\n        tags.append(\"child\")\n    elif age <= 64:\n        price = 14.0\n        tags.append(\"adult\")\n    else:\n        price = 9.5\n        tags.append(\"senior\")\n\n    if showtime_hour < 17:\n        price -= 2.5\n        tags.append(\"matinee\")\n    if norm_day in (\"fri\", \"sat\", \"sun\"):\n        price += 2.0\n        tags.append(\"weekend\")\n    if is_3d:\n        price += 3.5\n        tags.append(\"3d\")\n\n    return (round(price, 2), tags)\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import price_movie_ticket\n\n\ndef test_infant_free_short_circuits():\n    price, tags = price_movie_ticket(4, 20, \"sat\", is_3d=True)\n    assert math.isclose(price, 0.0, abs_tol=1e-9)\n    assert tags == [\"infant_free\"]\n\n\ndef test_adult_matinee_weekend_3d():\n    price, tags = price_movie_ticket(30, 14, \" FRI \", is_3d=True)\n    assert math.isclose(price, 17.0, abs_tol=1e-9)\n    assert tags == [\"adult\", \"matinee\", \"weekend\", \"3d\"]\n\n\ndef test_child_and_senior_weekday_evening():\n    c_price, c_tags = price_movie_ticket(12, 17, \"wed\")\n    assert math.isclose(c_price, 8.0, abs_tol=1e-9)\n    assert c_tags == [\"child\"]\n\n    s_price, s_tags = price_movie_ticket(65, 19, \"tue\", is_3d=False)\n    assert math.isclose(s_price, 9.5, abs_tol=1e-9)\n    assert s_tags == [\"senior\"]\n\n\ndef test_invalid_inputs_raise():\n    with pytest.raises(ValueError):\n        price_movie_ticket(-1, 12, \"mon\")\n    with pytest.raises(ValueError):\n        price_movie_ticket(25, 24, \"mon\")\n    with pytest.raises(ValueError):\n        price_movie_ticket(25, 12, \"monday\")\n    with pytest.raises(ValueError):\n        price_movie_ticket(True, 12, \"mon\")\n",
+  "hints": [
+    "Validate all inputs before applying the infant_free early return so invalid days or hours still raise ValueError.",
+    "Use type(x) is not int to reject booleans passed for age or showtime_hour.",
+    "Keep track of applied adjustments by appending tag strings to a list in the exact order specified."
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "elo_058",
+  "slug": "nested-dict-diff",
+  "title": "Nested Dictionary Diff Engine",
+  "elo": 974,
+  "mode": "build",
+  "estimated_minutes": 15,
+  "skills": [
+    "dictionaries",
+    "sets",
+    "functions-scope",
+    "input-validation"
+  ],
+  "prompt_md": "# Nested Dictionary Diff Engine\n\nCompare two nested configuration dictionaries and report added, removed, and changed paths in dot notation.\n\n## Requirements\nImplement `diff_dicts(before: dict, after: dict) -> dict`:\n- Validate both `before` and `after` are `dict` instances; raise `TypeError` otherwise.\n- Recursively compare keys:\n  - When a key exists in both and BOTH values are `dict`, recurse into them using `\"parent.child\"` path notation.\n  - When a key exists only in `after`, record `path: after_val` in `\"added\"`.\n  - When a key exists only in `before`, record `path: before_val` in `\"removed\"`.\n  - When a key exists in both and values differ (or one is a `dict` and the other is not, OR their types differ such as `1` vs `True`), record `path: {\"old\": before_val, \"new\": after_val}` in `\"changed\"`.\n- Return `{\"added\": {...}, \"removed\": {...}, \"changed\": {...}}`.\n",
+  "starter_code": "def diff_dicts(before: dict, after: dict) -> dict:\n    raise NotImplementedError\n",
+  "reference_solution": "def _values_equal(a, b) -> bool:\n    if type(a) is bool or type(b) is bool:\n        return type(a) is type(b) and a == b\n    return a == b\n\n\ndef _walk(before: dict, after: dict, prefix: str, added: dict, removed: dict, changed: dict) -> None:\n    before_keys = set(before.keys())\n    after_keys = set(after.keys())\n\n    for key in sorted(after_keys - before_keys, key=str):\n        path = f\"{prefix}.{key}\" if prefix else str(key)\n        added[path] = after[key]\n\n    for key in sorted(before_keys - after_keys, key=str):\n        path = f\"{prefix}.{key}\" if prefix else str(key)\n        removed[path] = before[key]\n\n    for key in sorted(before_keys & after_keys, key=str):\n        path = f\"{prefix}.{key}\" if prefix else str(key)\n        old_val = before[key]\n        new_val = after[key]\n        if isinstance(old_val, dict) and isinstance(new_val, dict):\n            _walk(old_val, new_val, path, added, removed, changed)\n        elif not _values_equal(old_val, new_val):\n            changed[path] = {\"old\": old_val, \"new\": new_val}\n\n\ndef diff_dicts(before: dict, after: dict) -> dict:\n    if not isinstance(before, dict) or not isinstance(after, dict):\n        raise TypeError(\"Both before and after must be dicts\")\n    added: dict = {}\n    removed: dict = {}\n    changed: dict = {}\n    _walk(before, after, \"\", added, removed, changed)\n    return {\"added\": added, \"removed\": removed, \"changed\": changed}\n",
+  "tests_py": "import pytest\nfrom solution import diff_dicts\n\n\ndef test_nested_add_remove_change():\n    before = {\"db\": {\"host\": \"localhost\", \"port\": 5432}, \"debug\": False, \"legacy\": 1}\n    after = {\"db\": {\"host\": \"db.prod\", \"port\": 5432, \"ssl\": True}, \"debug\": True}\n    res = diff_dicts(before, after)\n    assert res[\"added\"] == {\"db.ssl\": True}\n    assert res[\"removed\"] == {\"legacy\": 1}\n    assert res[\"changed\"] == {\n        \"db.host\": {\"old\": \"localhost\", \"new\": \"db.prod\"},\n        \"debug\": {\"old\": False, \"new\": True},\n    }\n\n\ndef test_bool_vs_int_detected_as_change():\n    res = diff_dicts({\"flag\": 1}, {\"flag\": True})\n    assert res[\"changed\"] == {\"flag\": {\"old\": 1, \"new\": True}}\n\n\ndef test_dict_replaced_by_scalar():\n    res = diff_dicts({\"a\": {\"x\": 1}}, {\"a\": \"flat\"})\n    assert res[\"changed\"] == {\"a\": {\"old\": {\"x\": 1}, \"new\": \"flat\"}}\n\n\ndef test_identical_and_type_error():\n    assert diff_dicts({\"a\": {\"b\": 2}}, {\"a\": {\"b\": 2}}) == {\"added\": {}, \"removed\": {}, \"changed\": {}}\n    with pytest.raises(TypeError):\n        diff_dicts([], {})\n",
+  "hints": [
+    "Use set operations (`after_keys - before_keys`, `before_keys - after_keys`, `before_keys & after_keys`) at each recursion level.",
+    "Only recurse when BOTH `before[k]` and `after[k]` are `dict`; if only one is a `dict`, record it under `changed`.",
+    "In Python `1 == True` is `True`, so check `type(a) is type(b)` whenever either value is a `bool`."
+  ]
+}

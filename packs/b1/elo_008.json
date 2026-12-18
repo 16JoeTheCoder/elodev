@@ -1,0 +1,23 @@
+{
+  "id": "elo_008",
+  "slug": "isbn10-format-validator",
+  "title": "ISBN-10 Cleaner & Checksum Validator",
+  "elo": 472,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "for-loops",
+    "arithmetic-math",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `validate_isbn10(raw_isbn)` that cleans an ISBN-10 string and verifies its weighted checksum.\n\n### Requirements\n1. **Cleaning & format validation**:\n   - `raw_isbn` must be a `str`; raise `ValueError` otherwise.\n   - Remove all hyphens (`\"-\"`) and spaces (`\" \"`), and uppercase the result.\n   - The cleaned string must be exactly 10 characters long.\n   - The first 9 characters must be ASCII digits (`0`\u2013`9`), and the 10th character must be an ASCII digit or `\"X\"` (representing 10).\n   - If the format is invalid, raise `ValueError`.\n2. **Checksum calculation**:\n   - Multiply the 1st digit by 10, the 2nd by 9, ..., and the 10th value (digit or 10 for `\"X\"`) by 1.\n   - The ISBN-10 is valid if and only if the weighted sum is divisible by `11`.\n3. **Return value**:\n   - Return `(cleaned_isbn, is_valid)` where `cleaned_isbn` is the 10-character uppercase string and `is_valid` is a `bool`.\n",
+  "starter_code": "def validate_isbn10(raw_isbn: str) -> tuple[str, bool]:\n    \"\"\"Clean an ISBN-10 string and return (cleaned_isbn, is_valid_checksum).\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def validate_isbn10(raw_isbn: str) -> tuple[str, bool]:\n    if not isinstance(raw_isbn, str):\n        raise ValueError(\"raw_isbn must be a string\")\n\n    cleaned = raw_isbn.replace(\"-\", \"\").replace(\" \", \"\").upper()\n    if len(cleaned) != 10:\n        raise ValueError(\"ISBN-10 must have exactly 10 characters after removing spaces and hyphens\")\n\n    total = 0\n    for idx, ch in enumerate(cleaned):\n        weight = 10 - idx\n        if \"0\" <= ch <= \"9\":\n            val = int(ch)\n        elif idx == 9 and ch == \"X\":\n            val = 10\n        else:\n            raise ValueError(\"invalid character in ISBN-10\")\n        total += weight * val\n\n    return (cleaned, total % 11 == 0)\n",
+  "tests_py": "import pytest\nfrom solution import validate_isbn10\n\n\ndef test_valid_isbn_with_digits_and_hyphens():\n    assert validate_isbn10(\"0-306-40615-2\") == (\"0306406152\", True)\n    assert validate_isbn10(\" 0131103628 \") == (\"0131103628\", True)\n\n\ndef test_valid_isbn_ending_in_x():\n    assert validate_isbn10(\"0-8044-2957-x\") == (\"080442957X\", True)\n\n\ndef test_bad_checksum_returns_false():\n    assert validate_isbn10(\"0-306-40615-3\") == (\"0306406153\", False)\n    assert validate_isbn10(\"0-8044-2957-9\") == (\"0804429579\", False)\n\n\ndef test_malformed_inputs_raise_value_error():\n    with pytest.raises(ValueError):\n        validate_isbn10(\"030640615\")\n    with pytest.raises(ValueError):\n        validate_isbn10(\"X306406152\")\n    with pytest.raises(ValueError):\n        validate_isbn10(\"0-306-4061A-2\")\n    with pytest.raises(ValueError):\n        validate_isbn10(306406152)\n",
+  "hints": [
+    "Strip spaces and hyphens with .replace('-', '').replace(' ', '').upper() before checking length == 10.",
+    "Only index 9 (the last character) is allowed to be 'X', which contributes a value of 10.",
+    "Return (cleaned, False) for a well-formed ISBN with a bad checksum, and raise ValueError only for bad types or formats."
+  ]
+}

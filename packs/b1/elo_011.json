@@ -1,0 +1,23 @@
+{
+  "id": "elo_011",
+  "slug": "license-plate-inspector",
+  "title": "Vanity License Plate Inspector",
+  "elo": 502,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "string-methods",
+    "slicing",
+    "conditionals",
+    "for-loops"
+  ],
+  "prompt_md": "Write a function `inspect_plate(raw_plate)` that normalizes and validates a vanity license plate, returning both validity and a diagnostic reason code.\n\n### Requirements\n1. **Input validation & normalization**:\n   - `raw_plate` must be a `str`; raise `ValueError` otherwise.\n   - Strip leading/trailing whitespace and convert to uppercase.\n2. **Validation checks (evaluated strictly in this priority order)**:\n   - Length must be between `2` and `7` characters inclusive; otherwise return `(False, \"length\")`.\n   - Every character must be an ASCII uppercase letter (`A`\u2013`Z`) or ASCII digit (`0`\u2013`9`); otherwise return `(False, \"chars\")`.\n   - The first 2 characters must both be letters (`A`\u2013`Z`); otherwise return `(False, \"prefix\")`.\n   - Numbers (if any) may only appear at the end\u2014no letter may follow a digit; otherwise return `(False, \"number_position\")`.\n   - The first digit used cannot be `'0'`; otherwise return `(False, \"leading_zero\")`.\n3. **Return value**:\n   - If all checks pass, return `(True, \"ok\")`.\n",
+  "starter_code": "def inspect_plate(raw_plate: str) -> tuple[bool, str]:\n    \"\"\"Return (is_valid, reason_code) for a vanity license plate.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "def inspect_plate(raw_plate: str) -> tuple[bool, str]:\n    if not isinstance(raw_plate, str):\n        raise ValueError(\"plate must be a string\")\n\n    plate = raw_plate.strip().upper()\n    if not (2 <= len(plate) <= 7):\n        return (False, \"length\")\n\n    for ch in plate:\n        is_alpha = \"A\" <= ch <= \"Z\"\n        is_digit = \"0\" <= ch <= \"9\"\n        if not (is_alpha or is_digit):\n            return (False, \"chars\")\n\n    if not (\"A\" <= plate[0] <= \"Z\" and \"A\" <= plate[1] <= \"Z\"):\n        return (False, \"prefix\")\n\n    seen_digit = False\n    first_digit = None\n    for ch in plate:\n        if \"0\" <= ch <= \"9\":\n            if not seen_digit:\n                seen_digit = True\n                first_digit = ch\n        else:\n            if seen_digit:\n                return (False, \"number_position\")\n\n    if first_digit == \"0\":\n        return (False, \"leading_zero\")\n\n    return (True, \"ok\")\n",
+  "tests_py": "import pytest\nfrom solution import inspect_plate\n\n\ndef test_valid_plates():\n    assert inspect_plate(\" cs50 \") == (True, \"ok\")\n    assert inspect_plate(\"PYTHON\") == (True, \"ok\")\n    assert inspect_plate(\"AB100\") == (True, \"ok\")\n\n\ndef test_length_and_chars_and_prefix_failures():\n    assert inspect_plate(\"A\") == (False, \"length\")\n    assert inspect_plate(\"ABCDEFGH\") == (False, \"length\")\n    assert inspect_plate(\"CS-50!\") == (False, \"chars\")\n    assert inspect_plate(\"1A234\") == (False, \"prefix\")\n\n\ndef test_number_position_and_leading_zero():\n    assert inspect_plate(\"CS50P\") == (False, \"number_position\")\n    assert inspect_plate(\"CS05\") == (False, \"leading_zero\")\n    assert inspect_plate(\"CS05A\") == (False, \"number_position\")\n\n\ndef test_non_string_raises():\n    with pytest.raises(ValueError):\n        inspect_plate(12345)\n",
+  "hints": [
+    "Check the five rules in the exact priority order specified: length, chars, prefix, number_position, leading_zero.",
+    "Track a boolean seen_digit while scanning left to right; if a letter appears after seen_digit is True, return (False, 'number_position').",
+    "Save the very first digit encountered so you can check whether it is '0' after confirming no letters follow digits."
+  ]
+}

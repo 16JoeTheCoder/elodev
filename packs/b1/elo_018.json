@@ -1,0 +1,23 @@
+{
+  "id": "elo_018",
+  "slug": "triangle-geometry-classifier",
+  "title": "Triangle Geometry Classifier",
+  "elo": 574,
+  "mode": "build",
+  "estimated_minutes": 8,
+  "skills": [
+    "arithmetic-math",
+    "conditionals",
+    "lists",
+    "input-validation"
+  ],
+  "prompt_md": "Write a function `classify_triangle(a, b, c)` that validates three side lengths, classifies the triangle by both side lengths and angles, and calculates its area using Heron's formula.\n\n### Requirements\n1. **Validation**:\n   - `a`, `b`, `c` must be positive numbers (`int` or `float`, not `bool`).\n   - They must satisfy the strict triangle inequality (`s1 + s2 > s3` after sorting `s1 <= s2 <= s3`). Raise `ValueError` otherwise.\n2. **Side classification** (using `math.isclose` with `rel_tol=1e-9, abs_tol=1e-9`):\n   - All 3 equal -> `\"equilateral\"`\n   - Exactly 2 equal -> `\"isosceles\"`\n   - All 3 distinct -> `\"scalene\"`\n3. **Angle classification & area**:\n   - Let `s1 <= s2 <= s3` be the sorted sides. Compare `lhs = s1**2 + s2**2` against `rhs = s3**2`:\n     - If `math.isclose(lhs, rhs, rel_tol=1e-9, abs_tol=1e-9)` -> `\"right\"`\n     - Else if `lhs > rhs` -> `\"acute\"`\n     - Else -> `\"obtuse\"`\n   - Compute semi-perimeter `p = (s1 + s2 + s3) / 2` and `area = math.sqrt(p * (p - s1) * (p - s2) * (p - s3))`.\n   - Return `(side_type, angle_type, round(area, 4))`.\n",
+  "starter_code": "def classify_triangle(a: float, b: float, c: float) -> tuple[str, str, float]:\n    \"\"\"Return (side_type, angle_type, area) for triangle with sides a, b, c.\"\"\"\n    raise NotImplementedError\n",
+  "reference_solution": "import math\n\n\ndef classify_triangle(a: float, b: float, c: float) -> tuple[str, str, float]:\n    for side in (a, b, c):\n        if isinstance(side, bool) or not isinstance(side, (int, float)) or side <= 0:\n            raise ValueError(\"all sides must be positive numbers\")\n\n    s1, s2, s3 = sorted((float(a), float(b), float(c)))\n    if s1 + s2 <= s3 + 1e-12:\n        raise ValueError(\"sides do not satisfy triangle inequality\")\n\n    eq12 = math.isclose(s1, s2, rel_tol=1e-9, abs_tol=1e-9)\n    eq23 = math.isclose(s2, s3, rel_tol=1e-9, abs_tol=1e-9)\n    if eq12 and eq23:\n        side_type = \"equilateral\"\n    elif eq12 or eq23:\n        side_type = \"isosceles\"\n    else:\n        side_type = \"scalene\"\n\n    lhs = s1 * s1 + s2 * s2\n    rhs = s3 * s3\n    if math.isclose(lhs, rhs, rel_tol=1e-9, abs_tol=1e-9):\n        angle_type = \"right\"\n    elif lhs > rhs:\n        angle_type = \"acute\"\n    else:\n        angle_type = \"obtuse\"\n\n    p = (s1 + s2 + s3) / 2.0\n    area = math.sqrt(max(0.0, p * (p - s1) * (p - s2) * (p - s3)))\n    return (side_type, angle_type, round(area, 4))\n",
+  "tests_py": "import math\nimport pytest\nfrom solution import classify_triangle\n\n\ndef test_right_scalene_and_equilateral():\n    s_type, a_type, area = classify_triangle(5, 3, 4)\n    assert (s_type, a_type) == (\"scalene\", \"right\")\n    assert math.isclose(area, 6.0, abs_tol=1e-6)\n\n    s2, a2, area2 = classify_triangle(2, 2, 2)\n    assert (s2, a2) == (\"equilateral\", \"acute\")\n    assert math.isclose(area2, 1.7321, abs_tol=1e-4)\n\n\ndef test_isosceles_right_with_floats():\n    s_type, a_type, area = classify_triangle(1.0, 1.0, math.sqrt(2))\n    assert (s_type, a_type) == (\"isosceles\", \"right\")\n    assert math.isclose(area, 0.5, abs_tol=1e-4)\n\n\ndef test_obtuse_triangle():\n    s_type, a_type, area = classify_triangle(4, 5, 8)\n    assert (s_type, a_type) == (\"scalene\", \"obtuse\")\n    assert math.isclose(area, 8.1815, abs_tol=1e-4)\n\n\ndef test_degenerate_and_invalid_sides_raise():\n    with pytest.raises(ValueError):\n        classify_triangle(1, 2, 3)\n    with pytest.raises(ValueError):\n        classify_triangle(-3, 4, 5)\n    with pytest.raises(ValueError):\n        classify_triangle(True, 2, 2)\n",
+  "hints": [
+    "Sort the three sides into s1 <= s2 <= s3 first so you only need one triangle inequality check (s1 + s2 > s3) and one Pythagorean comparison.",
+    "Use math.isclose() when comparing s1**2 + s2**2 against s3**2 so float sides like (1, 1, sqrt(2)) classify as 'right'.",
+    "After sorting, checking s1 == s2 and s2 == s3 (with math.isclose) is enough to distinguish equilateral, isosceles, and scalene."
+  ]
+}

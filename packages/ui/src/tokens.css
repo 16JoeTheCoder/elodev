@@ -1,0 +1,181 @@
+/* ELODEV OBSIDIAN TOKENS (frozen). Import once per app: @import "@elodev/ui/tokens.css"; */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap");
+
+:root {
+  --void: #050507;
+  --card: #0c0c12;
+  --elevated: #12121b;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.14);
+
+  --cobalt: #3b82f6;
+  --cobalt-glow: rgba(59, 130, 246, 0.22);
+  --violet: #7c3aed;
+  --violet-glow: rgba(124, 58, 237, 0.18);
+  --pass: #10b981;
+  --pass-glow: rgba(16, 185, 129, 0.18);
+  --warn: #f59e0b;
+  --fail: #ef4444;
+
+  --text: #f8fafc;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-strong) transparent;
+}
+
+code,
+pre,
+kbd,
+.mono {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: var(--cobalt-glow);
+}
+
+:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+/* Bento card: 16px radius, 1px hairline, subtle top radial light bleed. */
+.bento-card {
+  position: relative;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 60%),
+    var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.bento-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  pointer-events: none;
+}
+
+/* Volumetric center cobalt beam. */
+.cobalt-beam {
+  position: relative;
+  isolation: isolate;
+}
+
+.cobalt-beam::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: -20%;
+  width: min(520px, 90%);
+  height: 140%;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(50% 45% at 50% 30%, var(--cobalt-glow) 0%, rgba(59, 130, 246, 0.06) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0) 70%);
+  filter: blur(24px);
+  pointer-events: none;
+}
+
+/* Subtle dark violet card glow. */
+.ambient-violet {
+  box-shadow:
+    0 0 0 1px rgba(124, 58, 237, 0.12),
+    0 24px 80px -24px var(--violet-glow);
+  background:
+    radial-gradient(80% 70% at 100% 100%, var(--violet-glow) 0%, transparent 60%),
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 60%),
+    var(--card);
+}
+
+.elevated {
+  background: var(--elevated);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: var(--elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.text-pass {
+  color: var(--pass);
+}
+
+.text-warn {
+  color: var(--warn);
+}
+
+.text-cobalt {
+  color: var(--cobalt);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

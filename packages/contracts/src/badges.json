@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "badges": [
+    { "id": "first-blood", "label": "First Blood", "description": "Solve your first problem", "tier": "bronze", "kind": "solves", "threshold": 1 },
+    { "id": "grinder-10", "label": "Grinder", "description": "Solve 10 problems", "tier": "bronze", "kind": "solves", "threshold": 10 },
+    { "id": "grinder-50", "label": "Relentless", "description": "Solve 50 problems", "tier": "silver", "kind": "solves", "threshold": 50 },
+    { "id": "grinder-150", "label": "Iron Will", "description": "Solve 150 problems", "tier": "gold", "kind": "solves", "threshold": 150 },
+    { "id": "debugger-10", "label": "Bug Hunter", "description": "Solve 10 debug-mode problems", "tier": "silver", "kind": "mode", "mode": "debug", "threshold": 10 },
+    { "id": "extender-5", "label": "Extender", "description": "Solve 5 extend-mode problems", "tier": "silver", "kind": "mode", "mode": "extend", "threshold": 5 },
+    { "id": "mastery-5", "label": "Syntax Adept", "description": "Master 5 skills", "tier": "bronze", "kind": "mastered", "threshold": 5 },
+    { "id": "mastery-20", "label": "Syntax Sage", "description": "Master 20 skills", "tier": "silver", "kind": "mastered", "threshold": 20 },
+    { "id": "mastery-all", "label": "Tree Complete", "description": "Master every skill in the tree", "tier": "cobalt", "kind": "mastered", "threshold": 59 },
+    { "id": "elo-1200", "label": "Practitioner", "description": "Reach 1200 Elo", "tier": "bronze", "kind": "elo", "threshold": 1200 },
+    { "id": "elo-1900", "label": "Candidate Master", "description": "Reach 1900 Elo", "tier": "silver", "kind": "elo", "threshold": 1900 },
+    { "id": "elo-2300", "label": "International Master", "description": "Reach 2300 Elo", "tier": "gold", "kind": "elo", "threshold": 2300 },
+    { "id": "elo-2500", "label": "Grandmaster", "description": "Reach 2500 Elo", "tier": "cobalt", "kind": "elo", "threshold": 2500 },
+    { "id": "streak-7", "label": "Week Streak", "description": "Solve on 7 consecutive days", "tier": "silver", "kind": "streak", "threshold": 7 },
+    { "id": "streak-30", "label": "Month Streak", "description": "Solve on 30 consecutive days", "tier": "gold", "kind": "streak", "threshold": 30 }
+  ]
+}
