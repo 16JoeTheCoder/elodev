@@ -82,7 +82,7 @@ export default function App() {
       </main>
       <footer className="ed-foot">
         <span>© {new Date().getFullYear()} Elodev</span>
-        <a href="https://github.com/josefyang/elodev">GitHub</a>
+        <a href="https://github.com/16JoeTheCoder/elodev">GitHub</a>
         <Link to="/docs">Docs</Link>
       </footer>
     </div>

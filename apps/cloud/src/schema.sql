@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name    TEXT NOT NULL,
   avatar_url      TEXT,
   auth_provider   TEXT NOT NULL,                    -- 'google' | 'github'
-  auth_subject    TEXT NOT NULL UNIQUE,             -- Supabase auth user id
+  auth_subject    TEXT NOT NULL UNIQUE,             -- '<provider>:<provider_user_id>' of the first sign-in
   placement_elo   INTEGER,
   visible_elo     INTEGER NOT NULL DEFAULT 400,     -- monotonic, recomputed via computeRating()
   peak_elo        INTEGER NOT NULL DEFAULT 400,
@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS idx_users_elo ON users (visible_elo DESC, total_solves DESC);
 
+-- No longer written: user_sessions replaced it. Kept so existing databases still match this file.
 CREATE TABLE IF NOT EXISTS device_sessions (
   id                  TEXT PRIMARY KEY,             -- UUID v4
   user_id             TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -157,10 +158,43 @@ CREATE TABLE IF NOT EXISTS pin_attempts (
 CREATE TABLE IF NOT EXISTS oauth_exchange_codes (
   code_hash       TEXT PRIMARY KEY,                 -- hex SHA-256 of one-time code
   user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  code_challenge  TEXT NOT NULL,                    -- base64url(SHA-256(verifier)), S256 only
+  code_challenge  TEXT NOT NULL,                    -- desktop's base64url(SHA-256(verifier)), S256 only
   state           TEXT NOT NULL,
   port            INTEGER NOT NULL,
   used            INTEGER NOT NULL DEFAULT 0,
   created_at      INTEGER NOT NULL,
-  expires_at      INTEGER NOT NULL                  -- created_at + 120000
+  expires_at      INTEGER NOT NULL                  -- created_at + 60000
 );
+
+-- Direct Google / GitHub sign-in. user_sessions.created_at and oauth_accounts.created_at are ISO 8601 text.
+CREATE TABLE IF NOT EXISTS oauth_accounts (
+  provider          TEXT NOT NULL,                  -- 'google' | 'github'
+  provider_user_id  TEXT NOT NULL,                  -- Google sub | GitHub numeric id
+  user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email             TEXT,                           -- lower case; NULL unless the provider vouches for it
+  created_at        TEXT NOT NULL,
+  PRIMARY KEY (provider, provider_user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_oauth_accounts_user ON oauth_accounts (user_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_accounts_email ON oauth_accounts (email);
+
+CREATE TABLE IF NOT EXISTS oauth_states (
+  state              TEXT PRIMARY KEY,              -- also in the elodev_oauth_state cookie; deleted on first use
+  code_verifier      TEXT NOT NULL,                 -- PKCE verifier for the provider leg
+  desktop_port       INTEGER,                       -- 1024-65535, NULL for a web sign-in
+  desktop_state      TEXT,
+  desktop_challenge  TEXT,                          -- becomes oauth_exchange_codes.code_challenge
+  provider           TEXT NOT NULL,
+  expires_at         INTEGER NOT NULL               -- created + 600000
+);
+CREATE INDEX IF NOT EXISTS idx_oauth_states_expiry ON oauth_states (expires_at);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  token_hash  TEXT PRIMARY KEY,                     -- hex SHA-256 of the opaque session token
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at  INTEGER NOT NULL,                     -- sliding, 90 days
+  revoked     INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions (user_id);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_expiry ON user_sessions (expires_at);

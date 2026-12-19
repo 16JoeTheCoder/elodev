@@ -1,6 +1,6 @@
 import type { PinStatus } from "@elodev/contracts";
 import type { Env } from "../env";
-import { bytesToHex, constantTimeEqual, hexToBytes, sha256Hex } from "../routes/auth";
+import { bytesToHex, constantTimeEqual, hexToBytes, sha256Hex } from "../auth/crypto";
 
 const SETTINGS_KEY = "mcp_pin";
 const PBKDF2_ITERATIONS = 100_000;

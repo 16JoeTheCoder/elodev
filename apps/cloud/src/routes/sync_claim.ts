@@ -10,7 +10,9 @@ import {
 } from "@elodev/contracts";
 import { apiError, json, type RouteHandler } from "../env";
 import { verifyBatch } from "../verifier_client";
-import { readJson, requireDesktopUser, sha256Hex } from "./auth";
+import { sha256Hex } from "../auth/crypto";
+import { requireUserSession } from "../auth/session";
+import { readJson } from "./auth";
 import { buildPublicProfile, recomputeUser } from "./profile";
 
 const LOCAL_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -36,8 +38,8 @@ export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
   if (url.pathname !== "/api/sync/claim") return null;
   if (req.method !== "POST") return apiError(405, "method_not_allowed");
 
-  const auth = await requireDesktopUser(req, env);
-  if (!auth) return apiError(401, "unauthorized");
+  const session = await requireUserSession(req, env);
+  if (!session) return apiError(401, "unauthorized");
 
   const body = await readJson<Partial<ClaimSyncRequest>>(req, 16 * 1024 * 1024);
   if (!body) return apiError(400, "invalid_json");
@@ -57,7 +59,7 @@ export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
   if (items.length > CLAIM_MAX_ITEMS) return apiError(413, "too_many_items", `max ${CLAIM_MAX_ITEMS}`);
 
   const user = await env.DB.prepare("SELECT id, handle, placement_elo FROM users WHERE id = ?1")
-    .bind(auth.userId)
+    .bind(session.userId)
     .first<{ id: string; handle: string; placement_elo: number | null }>();
   if (!user) return apiError(401, "unknown_user");
 
@@ -174,5 +176,7 @@ export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
   if (!profile) return apiError(500, "profile_unavailable");
 
   const out: ClaimSyncResponse = { accepted, rejected, profile };
-  return json(out, { headers: { "cache-control": "no-store" } });
+  const headers = new Headers({ "cache-control": "no-store" });
+  if (session.renewedCookie) headers.append("set-cookie", session.renewedCookie);
+  return json(out, { headers });
 };

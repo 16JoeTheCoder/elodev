@@ -1,0 +1,71 @@
+# Verification sandbox, sized for a 2 vCPU / 2 GB host (Docker Engine 28 or newer).
+# Nothing is published on the host: cloudflared dials out and reaches http://sandbox:8080 internally.
+name: elodev-sandbox
+
+x-logging: &logging # Docker keeps logs forever by default
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+services:
+  sandbox:
+    build: .
+    logging: *logging
+    init: true # reaps orphans; unreaped zombies would use up pids_limit and the per-uid process limit
+    restart: unless-stopped
+    environment:
+      SANDBOX_SHARED_SECRET: ${SANDBOX_SHARED_SECRET:?set it in infra/sandbox/.env}
+    expose: ["8080"]
+    networks: [sandbox_internal]
+    cpus: "1.5"
+    # runner.py runs two submissions at a time, each with at most 256 MB and 32 processes.
+    mem_limit: 1280m
+    memswap_limit: 1280m # no swap: a memory bomb must hit this limit, not grind the host's disk
+    pids_limit: 128
+    shm_size: 1m # closed to submissions by runner.py
+    read_only: true
+    ulimits:
+      nofile: 4096 # Docker's default depends on its version
+    tmpfs: # submissions can write only to their own slot, never to the host's disk
+      - /slots/0:mode=0711,size=64m
+      - /slots/1:mode=0711,size=64m
+      - /tmp:mode=0755,size=1m # the runner's own pytest.ini
+    sysctls: # System V IPC and message queues outlive the process that made them, and nothing here uses them
+      kernel.shmmni: 0
+      kernel.msgmni: 0
+      kernel.sem: 250 32000 32 0
+      fs.mqueue.queues_max: 0
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Needed by runner.py's root process only; submissions run as their own uid with no capabilities.
+    cap_add:
+      - SETUID # start each submission, and its killer, under the slot's uid
+      - SETGID
+      - CHOWN # hand the item directory to that uid
+      - DAC_OVERRIDE # enter that 0700 directory to read the report and delete it
+      - FOWNER # delete what a submission left inside sticky directories
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    logging: *logging
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+      - TUNNEL_METRICS=127.0.0.1:20241 # the container default is 0.0.0.0, which submissions could reach
+    networks: [sandbox_internal, tunnel_egress]
+    cpus: "0.3"
+    mem_limit: 192m
+    depends_on:
+      sandbox:
+        condition: service_healthy
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+networks:
+  sandbox_internal:
+    internal: true # no route out
+    driver_opts:
+      # An internal bridge still has a host address, so sshd and friends would be reachable. Isolated has none.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  tunnel_egress: {}

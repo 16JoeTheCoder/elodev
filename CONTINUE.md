@@ -11,12 +11,13 @@ Contract lookups, grep rather than read whole: `packages/contracts/src/types.ts`
 ## State (update as steps finish)
 | Area | State |
 |---|---|
-| Contracts, web (7 pages), Worker, MCP, Fly sandbox | Done. Smoke checks 25/25; landing, admin, docs checked in a browser |
+| Contracts, web (7 pages), Worker, MCP | Done. Sign-in is direct Google + GitHub OAuth in the Worker since 2026-12-19 |
+| Sandbox | Docker Compose + `cloudflared`, sized for Tencent Lighthouse Jakarta (2 vCPU / 2 GB, amd64). Payload suite passed under the compose capabilities in Linux namespaces; not yet run in Docker |
 | Desktop UI (React) | Verified in the real Tauri window: placement, run, Alt+1/2, autocomplete, timeout, skill-skip, profile |
-| Rust backend (10 modules) | Compiles; `cargo test` 44/44 |
+| Rust backend (10 modules) | `cargo test` 44/44 on 2026-12-18. `sync_client.rs` and `contracts.rs` changed on 2026-12-19 and have not been compiled since |
 | Harsh review | `VERDICT: APPROVED` on 2026-12-18, third pass; every HIGH and MEDIUM patched |
 | Installer | Built and signed 2026-12-18: `apps/desktop/src-tauri/target/release/bundle/nsis/Elodev_1.0.0_x64-setup.exe` |
-| Git | No commits yet; everything is uncommitted on `main`. Nothing pushed or deployed |
+| Git | Initial commit on `main`. Nothing deployed |
 
 ## Remaining steps, in order
 1. ~~Rust tests~~ done 2026-12-18. To rerun: `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml 2>&1 | grep -E "^(error|warning)|panicked|-->|test result|FAILED|left:|right:"`. Fix only what it names in `apps/desktop/src-tauri/src/`. First build takes several minutes: run it in the background.
@@ -43,7 +44,9 @@ Contract lookups, grep rather than read whole: `packages/contracts/src/types.ts`
 - Measured run time: 44 ms median when idle, so the "<80ms" claim on the landing page holds.
 - `f-strings` is left out of the skill tree: it has no problems.
 - Deploy facts and known limits live in `HANDOFF.md`.
-- The sandbox runner is root on purpose: each slot gets its own uid, and everything that uid owns is killed after each item. It refuses to start otherwise (except in dev mode).
+- The sandbox runner is root on purpose: each slot gets its own uid, and everything that uid owns is killed after each item. It refuses to start otherwise (except in dev mode). It needs exactly SETUID, SETGID, CHOWN, DAC_OVERRIDE and FOWNER; without DAC_OVERRIDE every verification fails.
+- The desktop keeps its own PKCE challenge on the loopback leg (`oauth_states.desktop_challenge`), so a stolen one-time code is useless.
+- Public handles are derived from the GitHub login or Google name; there is no handle picker.
 - The PIN attempt counter is shared by all MCP callers, not per IP.
 - Activating a release restores `problems_live` and `skills_tree` from its zip, dropping unpublished skill edits.
 - The editor stays mounted behind the skill tree, so switching views keeps the code.

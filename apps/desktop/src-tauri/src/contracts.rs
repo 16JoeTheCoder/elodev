@@ -45,8 +45,7 @@ pub const CLAIM_MAX_ITEMS: usize = 200;
 pub const PUBLIC_ORIGIN: &str = "https://elodev.josefyang.com";
 pub const PACK_MANIFEST_URL: &str = "https://elodev.josefyang.com/api/packs/manifest.json";
 pub const SYNC_CLAIM_URL: &str = "https://elodev.josefyang.com/api/sync/claim";
-pub const AUTH_TOKEN_URL: &str = "https://elodev.josefyang.com/api/auth/token";
-pub const AUTH_REFRESH_URL: &str = "https://elodev.josefyang.com/api/auth/refresh";
+pub const AUTH_EXCHANGE_URL: &str = "https://elodev.josefyang.com/api/auth/exchange";
 pub const CLAIM_PAGE_URL: &str = "https://elodev.josefyang.com/claim";
 pub const BUNDLED_PACK_RESOURCE: &str = "resources/elodev-core.zip";
 pub const PACK_ZIP_MANIFEST_PATH: &str = "manifest.json";
@@ -403,24 +402,25 @@ pub struct ClaimSyncResponse {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AuthTokenRequest {
+pub struct AuthExchangeRequest {
     pub code: String,
     pub code_verifier: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AuthRefreshRequest {
-    pub refresh_token: String,
+pub struct AuthUser {
+    pub handle: String,
+    pub display_name: String,
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AuthTokenResponse {
-    pub access_token: String,
-    pub refresh_token: String,
-    pub expires_in: i64,
-    pub handle: String,
+pub struct AuthExchangeResponse {
+    pub session_token: String,
+    pub expires_at: String,
+    pub user: AuthUser,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

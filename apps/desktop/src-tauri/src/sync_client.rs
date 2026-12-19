@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use rand::RngCore;
@@ -21,9 +21,9 @@ use tokio::sync::{mpsc, Mutex};
 use tokio::time::timeout;
 
 use crate::contracts::{
-    AuthRefreshRequest, AuthTokenRequest, AuthTokenResponse, ClaimProgressEvent, ClaimResult, ClaimStage,
-    ClaimSyncRequest, ClaimSyncResponse, AUTH_REFRESH_URL, AUTH_TOKEN_URL, CLAIM_MAX_ITEMS, CLAIM_PAGE_URL,
-    EVENT_CLAIM_PROGRESS, PUBLIC_ORIGIN, SYNC_CLAIM_URL,
+    AuthExchangeRequest, AuthExchangeResponse, ClaimProgressEvent, ClaimResult, ClaimStage, ClaimSyncRequest,
+    ClaimSyncResponse, AUTH_EXCHANGE_URL, CLAIM_MAX_ITEMS, CLAIM_PAGE_URL, EVENT_CLAIM_PROGRESS, PUBLIC_ORIGIN,
+    SYNC_CLAIM_URL,
 };
 use crate::db::{Db, KEY_CLAIMED_HANDLE};
 
@@ -99,11 +99,11 @@ async fn read_json<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Re
 // ───────────────────────────── Token storage ─────────────────────────────
 
 const KEYRING_SERVICE: &str = "com.josefyang.elodev";
-const KEYRING_USER: &str = "refresh-token";
+const KEYRING_USER: &str = "session-token";
 const VAULT_CLIENT: &[u8] = b"elodev";
-const VAULT_KEY: &[u8] = b"refresh-token";
+const VAULT_KEY: &[u8] = b"session-token";
 
-/// Refresh-token storage: OS keyring first, Stronghold snapshot when no keyring exists.
+/// Session-token storage: OS keyring first, Stronghold snapshot when no keyring exists.
 /// Calls block on OS services; async callers go through `spawn_blocking`.
 pub struct TokenStore {
     vault_path: PathBuf,
@@ -130,7 +130,7 @@ impl TokenStore {
         if let Some(entry) = self.entry() {
             match entry.set_password(token) {
                 Ok(()) => {
-                    // A stale fallback copy would hold an already rotated token.
+                    // A stale fallback copy would hold the token of an earlier claim.
                     let _ = std::fs::remove_file(&self.vault_path);
                     return Ok(());
                 }
@@ -270,7 +270,7 @@ async fn handle_connection(mut stream: TcpStream, state: Arc<str>, tx: mpsc::Sen
         Callback::Code(_) => ("200 OK", callback_page("Return to Elodev", "You can close this tab.")),
         Callback::Denied => (
             "200 OK",
-            callback_page("Claim cancelled", "Return to Elodev to try again."),
+            callback_page("Sign-in did not finish", "Return to Elodev to try again."),
         ),
         Callback::Invalid => (
             "400 Bad Request",
@@ -304,7 +304,7 @@ async fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, Str
                 },
                 Some(cb) = rx.recv() => return match cb {
                     Callback::Code(code) => Ok(code),
-                    _ => Err("The claim was cancelled in the browser.".into()),
+                    _ => Err("Sign-in was cancelled or did not finish. Try again.".into()),
                 },
             }
         }
@@ -316,16 +316,9 @@ async fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, Str
 
 // ───────────────────────────── Client ─────────────────────────────
 
-struct Access {
-    token: String,
-    expires: Instant,
-}
-
-/// Guarded by one mutex: refresh tokens are single-use, so two concurrent refreshes would
-/// invalidate the session.
+/// Guarded by one mutex, so a claim and a background sync never upload the same solves at once.
 #[derive(Default)]
 struct Session {
-    access: Option<Access>,
     /// Rows the server refused during this app session; background syncs skip them.
     rejected: HashSet<String>,
 }
@@ -357,53 +350,26 @@ impl SyncClient {
         &self.origin
     }
 
-    /// Persists the rotated refresh token before the access token is used.
-    async fn adopt(&self, session: &mut Session, t: AuthTokenResponse) -> Result<String, String> {
-        let (store, refresh) = (self.tokens.clone(), t.refresh_token);
-        blocking(move || store.save(&refresh)).await??;
-        let ttl = Duration::from_secs(t.expires_in.clamp(60, 86_400) as u64 - 30);
-        session.access = Some(Access { token: t.access_token, expires: Instant::now() + ttl });
-        Ok(t.handle)
-    }
-
+    /// Swaps the one-time loopback code for a session token and stores it.
     async fn exchange(&self, db: &Db, code: String, verifier: String) -> Result<String, String> {
         let res = self
             .http
-            .post(resolve_url(&self.origin, AUTH_TOKEN_URL))
-            .json(&AuthTokenRequest { code, code_verifier: verifier })
+            .post(resolve_url(&self.origin, AUTH_EXCHANGE_URL))
+            .json(&AuthExchangeRequest { code, code_verifier: verifier })
             .send()
             .await
             .map_err(describe_http_error)?;
-        let tokens: AuthTokenResponse = read_json(res).await?;
-        let mut session = self.session.lock().await;
-        let handle = self.adopt(&mut session, tokens).await?;
-        db.set_setting(KEY_CLAIMED_HANDLE, &handle)?;
-        Ok(handle)
-    }
-
-    async fn refresh(&self, session: &mut Session) -> Result<String, String> {
-        session.access = None;
+        let AuthExchangeResponse { session_token, user, .. } = read_json(res).await?;
+        let _session = self.session.lock().await;
         let store = self.tokens.clone();
-        let refresh_token = blocking(move || store.load()).await?.ok_or(SESSION_EXPIRED)?;
-        let res = self
-            .http
-            .post(resolve_url(&self.origin, AUTH_REFRESH_URL))
-            .json(&AuthRefreshRequest { refresh_token })
-            .send()
-            .await
-            .map_err(describe_http_error)?;
-        if matches!(res.status(), StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
-            let store = self.tokens.clone();
-            blocking(move || store.clear()).await?;
-            return Err(SESSION_EXPIRED.into());
-        }
-        let tokens = read_json(res).await?;
-        self.adopt(session, tokens).await?;
-        self.access_token(session).ok_or_else(|| SESSION_EXPIRED.into())
+        blocking(move || store.save(&session_token)).await??;
+        db.set_setting(KEY_CLAIMED_HANDLE, &user.handle)?;
+        Ok(user.handle)
     }
 
-    fn access_token(&self, session: &Session) -> Option<String> {
-        session.access.as_ref().filter(|a| a.expires > Instant::now()).map(|a| a.token.clone())
+    async fn session_token(&self) -> Result<Option<String>, String> {
+        let store = self.tokens.clone();
+        blocking(move || store.load()).await
     }
 
     /// Uploads every unsynced solve in chunks. Returns (accepted, rejected).
@@ -415,16 +381,17 @@ impl SyncClient {
         pending.retain(|s| !session.rejected.contains(&s.local_id));
         let (device_id, placement_elo) = (db.device_id()?, db.placement_elo()?);
         let (mut accepted, mut rejected) = (0, 0);
+        if pending.is_empty() {
+            return Ok((accepted, rejected));
+        }
+        let token = self.session_token().await?.ok_or(SESSION_EXPIRED)?;
         for chunk in pending.chunks(CLAIM_MAX_ITEMS) {
             let body = ClaimSyncRequest { device_id: device_id.clone(), placement_elo, items: chunk.to_vec() };
-            let mut token = match self.access_token(session) {
-                Some(t) => t,
-                None => self.refresh(session).await?,
-            };
-            let mut res = self.post_claim(&token, &body).await?;
+            let res = self.post_claim(&token, &body).await?;
             if res.status() == StatusCode::UNAUTHORIZED {
-                token = self.refresh(session).await?;
-                res = self.post_claim(&token, &body).await?;
+                let store = self.tokens.clone();
+                blocking(move || store.clear()).await?;
+                return Err(SESSION_EXPIRED.into());
             }
             let reply: ClaimSyncResponse = read_json(res).await?;
             db.mark_synced(&reply.accepted)?;
@@ -456,11 +423,8 @@ impl SyncClient {
             return Ok(0);
         }
         let mut session = self.session.lock().await;
-        if self.access_token(&session).is_none() {
-            let store = self.tokens.clone();
-            if blocking(move || store.load()).await?.is_none() {
-                return Ok(0);
-            }
+        if self.session_token().await?.is_none() {
+            return Ok(0);
         }
         self.push(db, &mut session, false).await.map(|(accepted, _)| accepted)
     }
@@ -541,6 +505,9 @@ pub mod tests {
     use crate::contracts::Grade;
     use crate::db::tests::attempt;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Exactly what the Worker answers on /api/auth/exchange.
+    const EXCHANGED: &str = r#"{"sessionToken":"s1","expiresAt":"2027-01-01T00:00:00.000Z","user":{"handle":"ada","displayName":"Ada","avatarUrl":null}}"#;
 
     pub struct Request {
         pub path: String,
@@ -627,7 +594,8 @@ pub mod tests {
         assert_eq!(get("/callback?code=a&state=s-2"), Callback::Invalid);
         assert_eq!(get("/callback?code=a"), Callback::Invalid);
         assert_eq!(get("/callback?state=s-1"), Callback::Invalid);
-        assert_eq!(get("/callback?error=denied&state=s-1"), Callback::Denied);
+        assert_eq!(get("/callback?error=access_denied&state=s-1"), Callback::Denied);
+        assert_eq!(get("/callback?error=server_error&state=s-1"), Callback::Denied);
         assert_eq!(get("/favicon.ico"), Callback::NotFound);
         assert_eq!(parse_callback("POST /callback?code=a&state=s-1 HTTP/1.1", "s-1"), Callback::NotFound);
         assert_eq!(parse_callback("", "s-1"), Callback::NotFound);
@@ -675,7 +643,7 @@ pub mod tests {
     }
 
     #[tokio::test]
-    async fn sync_refreshes_on_401_rotates_and_marks_accepted() {
+    async fn sync_sends_the_session_token_and_marks_accepted() {
         let db = Db::open_in_memory();
         db.record_attempt(&attempt("p1", 900, Grade::Easy, None)).unwrap();
         db.record_attempt(&attempt("p2", 900, Grade::Hard, None)).unwrap();
@@ -683,17 +651,12 @@ pub mod tests {
         let claims = Arc::new(AtomicUsize::new(0));
         let seen = claims.clone();
         let origin = serve(move |req| match req.path.as_str() {
-            "/api/auth/token" => {
+            "/api/auth/exchange" => {
                 let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
                 assert_eq!((b["code"].as_str(), b["codeVerifier"].as_str()), (Some("c"), Some("v")));
-                json_response(200, r#"{"accessToken":"stale","refreshToken":"r1","expiresIn":900,"handle":"ada"}"#)
+                json_response(200, EXCHANGED)
             }
-            "/api/auth/refresh" => {
-                let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
-                assert_eq!(b["refreshToken"], "r1");
-                json_response(200, r#"{"accessToken":"fresh","refreshToken":"r2","expiresIn":900,"handle":"ada"}"#)
-            }
-            "/api/sync/claim" if req.head.contains("bearer fresh") => {
+            "/api/sync/claim" if req.head.contains("authorization: bearer s1") => {
                 seen.fetch_add(1, Ordering::SeqCst);
                 let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
                 let items = b["items"].as_array().unwrap();
@@ -717,7 +680,7 @@ pub mod tests {
         assert_eq!(db.get_setting(KEY_CLAIMED_HANDLE).unwrap().as_deref(), Some("ada"));
         let counts = client.push(&db, &mut *client.session.lock().await, true).await.unwrap();
         assert_eq!(counts, (1, 1));
-        assert_eq!(client.tokens.load().as_deref(), Some("r2"));
+        assert_eq!(client.tokens.load().as_deref(), Some("s1"));
         let left = db.unsynced_solves().unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].local_id, ids[1]);
@@ -734,8 +697,8 @@ pub mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let seen = calls.clone();
         let origin = serve(move |req| {
-            if req.path == "/api/auth/token" {
-                return json_response(200, r#"{"accessToken":"a","refreshToken":"r1","expiresIn":900,"handle":"ada"}"#);
+            if req.path == "/api/auth/exchange" {
+                return json_response(200, EXCHANGED);
             }
             let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
             let id = b["items"][0]["localId"].clone();
@@ -763,15 +726,15 @@ pub mod tests {
         db.set_setting(KEY_CLAIMED_HANDLE, "ada").unwrap();
 
         let (store, dir) = token_store();
-        store.save("r1").unwrap();
+        store.save("s1").unwrap();
         let offline = SyncClient::new(http_client_for_tests(), "http://127.0.0.1:1", store);
         assert!(offline.background_sync(&db).await.is_err());
-        assert_eq!(offline.tokens.load().as_deref(), Some("r1"));
+        assert_eq!(offline.tokens.load().as_deref(), Some("s1"));
         std::fs::remove_dir_all(dir).unwrap();
 
         let origin = serve(|_| json_response(401, "{}")).await;
         let (store, dir) = token_store();
-        store.save("r1").unwrap();
+        store.save("s1").unwrap();
         let revoked = SyncClient::new(http_client_for_tests(), &origin, store);
         assert_eq!(revoked.background_sync(&db).await.unwrap_err(), SESSION_EXPIRED);
         assert_eq!(revoked.tokens.load(), None);

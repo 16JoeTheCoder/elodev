@@ -1,39 +1,42 @@
 # Deploy Elodev
 
-Run from the repo root. First confirm the GitHub repo name: `josefyang/elodev` is assumed in `apps/cloud/wrangler.jsonc`, `tauri.conf.json`, `updater.rs` and `apps/web/src/App.tsx`.
+Merge to `main` first; the server clones it.
 
-## 1. Sandbox (Fly.io)
+## 1. Cloudflare Zero Trust
+- Tunnel: create one, copy its token, route `sandbox.elodev.josefyang.com` → `http://sandbox:8080`. **Free SSL does not cover two-level names:** buy an Advanced Certificate, or use `elodev-sandbox.josefyang.com` here and as `SANDBOX_URL`.
+- Access app on `/admin*` and `/api/admin/*`; note its AUD.
+- Optional: Access service token on the sandbox host; set `SANDBOX_CF_ACCESS_ID` and `SANDBOX_CF_ACCESS_SECRET`.
+
+## 2. OAuth callbacks
+`https://elodev.josefyang.com/api/auth/callback/google` and `/github`
+
+## 3. Tencent Cloud Lighthouse (Jakarta, 2 vCPU / 2 GB, `amd64`, Docker CE)
+Console firewall: SSH `22` only, no `80`/`443`/`8080`; `cloudflared` dials out. Needs Docker 28+.
 ```
-cd infra/sandbox
-fly apps create elodev-sandbox
-fly secrets set SANDBOX_SECRET=<random>
-fly deploy
+sudo sh -c 'fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab'   # optional, once
+git clone https://github.com/16JoeTheCoder/elodev.git; cd elodev && git pull && cd infra/sandbox
+cp -n .env.example .env; chmod 600 .env && nano .env
+docker compose up -d --build
+bash test_isolation.sh
 ```
 
-## 2. Cloudflare
+## 4. Worker
 ```
-npx wrangler d1 create elodev
+npx pnpm@9.15.9 install
+cd apps/cloud
+npx wrangler d1 create elodev   # once; add its id to `wrangler.jsonc`
 npx wrangler r2 bucket create elodev-packs
+npx wrangler d1 execute elodev --remote --file src/schema.sql
+for s in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET SANDBOX_SHARED_SECRET CF_ACCESS_TEAM_DOMAIN CF_ACCESS_AUD ADMIN_MCP_TOKEN PIN_ATTEMPT_PEPPER; do npx wrangler secret put $s; done
+npx pnpm@9.15.9 --filter @elodev/web build
+npx wrangler deploy
+node ../../scripts/seed_root_pack.mjs --remote
 ```
-Add the printed `database_id` to `d1_databases` in `apps/cloud/wrangler.jsonc`, then:
-```
-pnpm --filter @elodev/cloud db:apply:remote
-node scripts/seed_root_pack.mjs --remote
-pnpm cf:deploy
-```
-Set each secret from `apps/cloud` with `npx wrangler secret put <NAME>`:
-`CF_ACCESS_TEAM_DOMAIN` `CF_ACCESS_AUD` `SUPABASE_URL` `SUPABASE_ANON_KEY` `JWT_SIGNING_SECRET` (32+ chars) `SANDBOX_SECRET` (same as Fly) `ADMIN_MCP_TOKEN` (16+ chars) `PIN_ATTEMPT_PEPPER`
+`ADMIN_MCP_TOKEN`: 16+ characters.
 
-- Cloudflare Access: one app covering `/admin*` and `/api/admin/*`.
-- Supabase: enable Google and GitHub; allow redirect `https://elodev.josefyang.com/claim**`.
-
-## 3. Desktop release
-GitHub Actions secrets: `TAURI_SIGNING_PRIVATE_KEY` (contents of `~/.tauri/elodev.key`; back it up, losing it ends auto-updates) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty).
-```
-git tag v1.0.0 && git push origin v1.0.0
-```
+## 5. Desktop
+**Blocked:** `updater.rs` and `tauri.conf.json` still name `josefyang/elodev`, an unregistered account. Fix first, then:
+Set Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (back it up) and `..._PASSWORD`, push tag `v1.0.0`.
 
 ## Known limits
-- Submitted code shares a process with pytest, so a cheater could fake a pass.
-- The sandbox per-user isolation was checked by hand in WSL, not in CI: smoke runs it in dev mode.
-- Not yet tested: Docker image, `.deb`, and live Supabase, Access, Fly and remote seeding.
+- A submission can fake its own pass.
