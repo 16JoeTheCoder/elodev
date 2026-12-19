@@ -28,15 +28,26 @@ function sanitize(raw: unknown, id: string): BatchVerifyResult {
   };
 }
 
+function sandboxHeaders(env: Env): Headers {
+  const headers = new Headers({ "content-type": "application/json", "X-Sandbox-Secret": env.SANDBOX_SHARED_SECRET });
+  if (env.SANDBOX_CF_ACCESS_ID && env.SANDBOX_CF_ACCESS_SECRET) {
+    headers.set("CF-Access-Client-Id", env.SANDBOX_CF_ACCESS_ID);
+    headers.set("CF-Access-Client-Secret", env.SANDBOX_CF_ACCESS_SECRET);
+  }
+  return headers;
+}
+
 async function verifyChunk(env: Env, chunk: BatchVerifyItem[]): Promise<BatchVerifyResult[]> {
-  const base = (env.FLY_SANDBOX_URL ?? "").replace(/\/+$/, "");
-  if (!base || !env.SANDBOX_SECRET) return chunk.map((i) => failure(i.id, "sandbox_unavailable"));
+  const base = (env.SANDBOX_URL ?? "").replace(/\/+$/, "");
+  if (!base || !env.SANDBOX_SHARED_SECRET) return chunk.map((i) => failure(i.id, "sandbox_unavailable"));
   try {
     const res = await fetch(`${base}/verify-batch`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-sandbox-secret": env.SANDBOX_SECRET },
+      headers: sandboxHeaders(env),
       body: JSON.stringify({ items: chunk }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      // A refused Access token answers with a redirect to a login page; following it would leak the headers.
+      redirect: "manual",
     });
     if (!res.ok) return chunk.map((i) => failure(i.id, "sandbox_unavailable"));
     const data = (await res.json()) as Partial<BatchVerifyResponse>;
@@ -50,7 +61,7 @@ async function verifyChunk(env: Env, chunk: BatchVerifyItem[]): Promise<BatchVer
   }
 }
 
-/** Verifies items against the Fly.io sandbox in chunks of VERIFY_BATCH_MAX. Never throws; order preserved. */
+/** Verifies items against the sandbox in chunks of VERIFY_BATCH_MAX. Never throws; order preserved. */
 export async function verifyBatch(env: Env, items: BatchVerifyItem[]): Promise<BatchVerifyResult[]> {
   const chunks: BatchVerifyItem[][] = [];
   for (let i = 0; i < items.length; i += VERIFY_BATCH_MAX) chunks.push(items.slice(i, i + VERIFY_BATCH_MAX));

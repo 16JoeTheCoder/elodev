@@ -369,7 +369,7 @@ export interface ClaimSolveItem {
   solvedAt: string; // ISO-8601
 }
 
-/** POST /api/sync/claim (Bearer access token). Max 200 items/request; server verifies in /verify-batch chunks of 10. */
+/** POST /api/sync/claim (Bearer session token). Max 200 items/request; server verifies in /verify-batch chunks of 10. */
 export interface ClaimSyncRequest {
   deviceId: string;
   placementElo: number | null;
@@ -391,43 +391,24 @@ export interface LoopbackClaimParams {
   challenge: string;
 }
 
-/** POST /api/auth/exchange — web page, after Supabase sign-in. */
+export type OAuthProvider = "google" | "github";
+
+/** POST /api/auth/exchange — desktop, from the loopback callback. The code works once and lives 60 s. */
 export interface AuthExchangeRequest {
-  supabaseAccessToken: string;
-  port: number;
-  state: string;
-  challenge: string;
-  /** Desired public handle on first claim; ^[a-z0-9_-]{3,24}$. Ignored for existing users. */
-  handle: string | null;
+  code: string;
+  codeVerifier: string; // S256 pre-image of LoopbackClaimParams.challenge
+}
+
+export interface AuthUser {
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
 }
 
 export interface AuthExchangeResponse {
-  /** http://127.0.0.1:<port>/callback?code=<one-time>&state=<state> */
-  redirectUrl: string;
-  handle: string;
-}
-
-/** POST /api/auth/token — desktop, from loopback callback. */
-export interface AuthTokenRequest {
-  code: string;
-  codeVerifier: string;
-}
-
-/** POST /api/auth/refresh — desktop; refresh tokens rotate on every use. */
-export interface AuthRefreshRequest {
-  refreshToken: string;
-}
-
-export interface AuthTokenResponse {
-  accessToken: string; // HS256 JWT, 15 min
-  refreshToken: string; // opaque, 30 days, single-use
-  expiresIn: number; // seconds
-  handle: string;
-}
-
-export interface AuthConfigResponse {
-  supabaseUrl: string;
-  supabaseAnonKey: string;
+  sessionToken: string; // opaque; sent as `Authorization: Bearer`, 90-day sliding expiry
+  expiresAt: string;
+  user: AuthUser;
 }
 
 /** cmd_start_loopback_claim result. */
@@ -438,7 +419,7 @@ export interface ClaimResult {
   profileUrl: string; // https://elodev.josefyang.com/u/<handle>
 }
 
-// ───────────────────────────── Sandbox (Fly.io) ─────────────────────────────
+// ───────────────────────────── Sandbox ─────────────────────────────
 
 export interface BatchVerifyItem {
   id: string; // caller correlation id (localId or staging id)
@@ -446,7 +427,7 @@ export interface BatchVerifyItem {
   testsPy: string; // written to test_solution.py
 }
 
-/** POST {FLY_SANDBOX_URL}/verify-batch, header X-Sandbox-Secret. Max 10 items. */
+/** POST {SANDBOX_URL}/verify-batch, header X-Sandbox-Secret. Max 10 items. */
 export interface BatchVerifyRequest {
   items: BatchVerifyItem[];
 }
@@ -522,10 +503,10 @@ export const API = {
   packManifest: "/api/packs/manifest.json", // GET → RemotePackIndex
   packDownload: (version: string) => `/api/packs/download/${encodeURIComponent(version)}`, // GET → application/zip
   packReleases: "/api/packs/releases", // GET → PackRelease[]
-  authConfig: "/api/auth/config", // GET → AuthConfigResponse
+  authStart: (provider: OAuthProvider) => `/api/auth/start/${provider}`, // GET ?desktop_port=&desktop_state=&desktop_challenge= → 302
+  authCallback: (provider: OAuthProvider) => `/api/auth/callback/${provider}`, // GET, called by the provider → 302
   authExchange: "/api/auth/exchange", // POST AuthExchangeRequest → AuthExchangeResponse
-  authToken: "/api/auth/token", // POST AuthTokenRequest → AuthTokenResponse
-  authRefresh: "/api/auth/refresh", // POST AuthRefreshRequest → AuthTokenResponse
+  authLogout: "/api/auth/logout", // POST (Bearer or cookie) → {ok:true}
   syncClaim: "/api/sync/claim", // POST ClaimSyncRequest → ClaimSyncResponse
   adminQueue: "/api/admin/queue", // GET → AdminQueueResponse
   adminApprove: (id: string) => `/api/admin/queue/${encodeURIComponent(id)}/approve`, // POST

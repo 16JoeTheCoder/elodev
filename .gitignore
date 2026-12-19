@@ -9,3 +9,4 @@ apps/desktop/src-tauri/gen/
 .dev.vars
 .cargo/
 apps/desktop/src-tauri/vendor/
+.env

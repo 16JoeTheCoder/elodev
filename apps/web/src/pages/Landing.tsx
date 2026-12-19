@@ -13,7 +13,7 @@ import {
 } from "@elodev/contracts";
 import { SkillTreeCanvas } from "@elodev/ui";
 
-const RELEASES_URL = "https://github.com/josefyang/elodev/releases/latest";
+const RELEASES_URL = "https://github.com/16JoeTheCoder/elodev/releases/latest";
 const DEB_COMMAND = "sudo apt install ./Elodev_*_amd64.deb";
 
 const CSS = `

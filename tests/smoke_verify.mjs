@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * End-to-end smoke verification. Exercises the REAL Rust crate, Worker (wrangler dev, local D1/R2),
- * Python sandbox and shared rules; nothing under test is mocked. Two external identity providers
- * (Supabase /auth/v1/user and the Cloudflare Access JWKS) are replaced by local test doubles.
+ * Python sandbox and shared rules; nothing under test is mocked. The external identity providers
+ * (Google, GitHub and the Cloudflare Access JWKS) are replaced by local test doubles.
  *
  *   node tests/smoke_verify.mjs            # everything
  *   node tests/smoke_verify.mjs --no-rust  # skip cargo test
@@ -13,13 +13,13 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
+import { createTestHarness } from "wrangler";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLOUD = join(ROOT, "apps/cloud");
@@ -120,6 +120,250 @@ async function importTs(entry, name) {
   return import(pathToFileURL(out).href);
 }
 
+/**
+ * Drives sign-in through the real Worker in workerd with its own D1. The harness sends the Worker's
+ * outbound requests to globalThis.fetch, which is where the two provider doubles live.
+ */
+async function oauthChecks() {
+  const ORIGIN = "https://elodev.josefyang.com";
+  const secrets = { GOOGLE_CLIENT_ID: "goog-id", GOOGLE_CLIENT_SECRET: "goog-secret", GITHUB_CLIENT_ID: "gh-id", GITHUB_CLIENT_SECRET: "gh-secret" };
+  const server = createTestHarness({ root: CLOUD, workers: [{ configPath: "wrangler.jsonc", secrets }] });
+  const nodeFetch = globalThis.fetch;
+  const s256 = (v) => b64url(createHash("sha256").update(v).digest());
+
+  // Provider double: one-time codes bound to the PKCE challenge, as the real endpoints behave.
+  const grants = new Map();
+  const tokens = new Map();
+  let tokenCalls = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input?.url ?? input));
+    if (url.hostname === "127.0.0.1") return nodeFetch(input, init);
+    const headers = new Headers(init.headers);
+    const who = tokens.get((headers.get("authorization") ?? "").replace("Bearer ", ""));
+    switch (url.origin + url.pathname) {
+      case "https://oauth2.googleapis.com/token":
+      case "https://github.com/login/oauth/access_token": {
+        tokenCalls++;
+        const provider = url.hostname === "github.com" ? "github" : "google";
+        const q = new URLSearchParams(await new Response(init.body).text());
+        const grant = grants.get(q.get("code"));
+        grants.delete(q.get("code"));
+        const ok = grant?.provider === provider && s256(q.get("code_verifier") ?? "") === grant.challenge && q.get("redirect_uri") === `${ORIGIN}/api/auth/callback/${provider}` &&
+          q.get("client_id") === secrets[`${provider.toUpperCase()}_CLIENT_ID`] && q.get("client_secret") === secrets[`${provider.toUpperCase()}_CLIENT_SECRET`] && headers.get("accept") === "application/json";
+        if (!ok) return Response.json({ error: "bad_verification_code" }, { status: provider === "github" ? 200 : 400 });
+        const token = b64url(randomBytes(16));
+        tokens.set(token, grant.who);
+        return Response.json({ access_token: token, token_type: "bearer" });
+      }
+      case "https://openidconnect.googleapis.com/v1/userinfo":
+        return Response.json(who);
+      case "https://api.github.com/user":
+        assert.ok(headers.get("user-agent"), "GitHub refuses requests without a User-Agent");
+        return Response.json(who.user);
+      case "https://api.github.com/user/emails":
+        return Response.json(who.emails);
+      default:
+        throw new Error(`unexpected outbound request to ${url.origin}${url.pathname}`);
+    }
+  };
+  const google = (sub, name, email, email_verified = true) => ({ sub, name, email, email_verified, hd: "x.test", picture: "https://img.test/a.png" });
+  const github = (id, login, ...emails) => ({ user: { id, login, name: null, avatar_url: "https://img.test/b.png" }, emails });
+  const mail = (email, over = {}) => ({ email, primary: true, verified: true, ...over });
+
+  try {
+    await server.listen();
+    const { DB } = await server.getWorker().getEnv();
+    const schema = readFileSync(join(CLOUD, "src/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").map((q) => q.trim()).filter((q) => q && !q.startsWith("PRAGMA"));
+    await DB.batch(schema.map((q) => DB.prepare(q)));
+    const all = async (sql, ...args) => (await DB.prepare(sql).bind(...args).all()).results;
+
+    const call = (path, init = {}) => server.fetch(ORIGIN + path, { redirect: "manual", ...init });
+    const postJson = (path, body, headers = {}) => call(path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    const cookieOf = (res, name) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
+    const start = async (provider, desktop) => {
+      const res = await call(`/api/auth/start/${provider}${desktop ? `?${new URLSearchParams(desktop)}` : ""}`);
+      assert.equal(res.status, 302, await res.text());
+      const url = new URL(res.headers.get("location"));
+      return { url, state: url.searchParams.get("state"), challenge: url.searchParams.get("code_challenge"), setCookie: cookieOf(res, "elodev_oauth_state") };
+    };
+    const grant = (provider, flow, who) => {
+      const code = b64url(randomBytes(16));
+      grants.set(code, { provider, challenge: flow.challenge, who });
+      return code;
+    };
+    const callback = (provider, query, cookie) => call(`/api/auth/callback/${provider}?${new URLSearchParams(query)}`, { headers: cookie ? { cookie: `other=1; elodev_oauth_state=${cookie}` } : {} });
+    const signIn = async (provider, who, desktop) => {
+      const flow = await start(provider, desktop);
+      return callback(provider, { code: grant(provider, flow, who), state: flow.state }, flow.state);
+    };
+    const webHandle = async (provider, who) => {
+      const res = await signIn(provider, who);
+      assert.equal(res.status, 302);
+      return /^\/u\/([a-z0-9_-]{3,24})$/.exec(res.headers.get("location"))?.[1] ?? assert.fail(res.headers.get("location"));
+    };
+    const desktopParams = (verifier, over = {}) => ({ desktop_port: "45671", desktop_state: "desk-state_1", desktop_challenge: s256(verifier), ...over });
+
+    await check("start: PKCE S256 + state in D1 + HttpOnly/Secure/Lax cookie, for both providers", async () => {
+      for (const [provider, host] of [["google", "accounts.google.com"], ["github", "github.com"]]) {
+        const f = await start(provider);
+        assert.equal(f.url.hostname, host);
+        assert.equal(f.url.searchParams.get("code_challenge_method"), "S256");
+        assert.equal(f.url.searchParams.get("redirect_uri"), `${ORIGIN}/api/auth/callback/${provider}`);
+        const [row] = await all("SELECT * FROM oauth_states WHERE state = ?1", f.state);
+        assert.ok(row.code_verifier.length >= 43 && s256(row.code_verifier) === f.challenge);
+        assert.ok(Math.abs(row.expires_at - Date.now() - 600_000) < 10_000);
+        assert.equal(f.setCookie, `elodev_oauth_state=${f.state}; HttpOnly; Secure; SameSite=Lax; Path=/api/auth/callback; Max-Age=600`);
+      }
+      assert.equal((await call("/api/auth/start/gitlab")).status, 404);
+      assert.equal((await call("/api/auth/start/constructor")).status, 404);
+      assert.equal((await postJson("/api/auth/start/google", {})).status, 405);
+    });
+    await check("start: desktop_port must be 1024-65535, state and challenge well formed, host never configurable", async () => {
+      const ok = desktopParams("v".repeat(43));
+      for (const port of ["80", "1023", "65536", "99999", "abc", "", "1e4", "0x2000", "8080.5", " 8080", "-8080", "080800", "8080@evil.test"])
+        assert.equal((await call(`/api/auth/start/google?${new URLSearchParams({ ...ok, desktop_port: port })}`)).status, 400, `port ${port}`);
+      for (const bad of [{ desktop_state: "short" }, { desktop_state: "has space 123" }, { desktop_state: "x".repeat(129) }, { desktop_state: "a&code=evil" }, { desktop_challenge: "abc" }])
+        assert.equal((await call(`/api/auth/start/google?${new URLSearchParams({ ...ok, ...bad })}`)).status, 400, JSON.stringify(bad));
+      for (const drop of Object.keys(ok)) {
+        const q = new URLSearchParams(ok);
+        q.delete(drop);
+        assert.equal((await call(`/api/auth/start/google?${q}`)).status, 400, `without ${drop}`);
+      }
+      for (const port of ["1024", "45671", "65535"]) {
+        const res = await signIn("google", google("loop", "Loop User", null, false), { ...ok, desktop_port: port, redirect_uri: "https://evil.test", desktop_host: "evil.test" });
+        const back = new URL(res.headers.get("location"));
+        assert.equal(`${back.protocol}//${back.host}${back.pathname}`, `http://127.0.0.1:${port}/callback`);
+        assert.deepEqual([...back.searchParams.keys()].sort(), ["code", "state"]);
+        assert.equal(back.searchParams.get("state"), ok.desktop_state);
+      }
+    });
+    await check("callback: login CSRF, replay, expiry and provider mix-up are refused before any token call", async () => {
+      const who = google("csrf", "Csrf User", null, false);
+      const [mine, attacker] = [await start("google"), await start("google")];
+      const before = tokenCalls;
+      const code = grant("google", mine, who);
+      assert.equal((await callback("google", { code, state: mine.state })).status, 403, "no cookie");
+      assert.equal((await callback("google", { code, state: attacker.state }, mine.state)).status, 403, "state of another browser");
+      assert.equal((await callback("google", { code }, mine.state)).status, 403, "no state");
+      assert.equal((await callback("google", { code, state: "forged" }, "forged")).status, 400, "unknown to D1");
+      assert.equal((await callback("github", { code, state: mine.state }, mine.state)).status, 400, "other provider");
+      await DB.prepare("UPDATE oauth_states SET expires_at = ?1 WHERE state = ?2").bind(Date.now() - 1, attacker.state).run();
+      assert.equal((await callback("google", { code, state: attacker.state }, attacker.state)).status, 400, "expired");
+      assert.equal(tokenCalls, before);
+      const twice = await Promise.all([1, 2].map(() => callback("google", { code, state: mine.state }, mine.state)));
+      assert.deepEqual(twice.map((r) => r.status).sort(), [302, 400], "a state works exactly once");
+      assert.deepEqual(await all("SELECT 1 FROM oauth_states WHERE state = ?1", mine.state), []);
+      assert.match(cookieOf(twice.find((r) => r.status === 302), "elodev_oauth_state"), /^elodev_oauth_state=; .*Path=\/api\/auth\/callback; Max-Age=0$/);
+    });
+    await check("web session: hashed in D1, cookie needs our Origin for writes, logout revokes and clears", async () => {
+      const res = await signIn("github", github(7, "Web_User", mail("web@x.test")));
+      assert.equal(res.headers.get("location"), "/u/web_user");
+      const set = cookieOf(res, "elodev_session");
+      assert.match(set, /^elodev_session=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=7776000$/);
+      const token = set.slice("elodev_session=".length, set.indexOf(";"));
+      const [row] = await all("SELECT * FROM user_sessions WHERE token_hash = ?1", sha256(token));
+      assert.ok(row && row.revoked === 0 && !JSON.stringify(row).includes(token));
+      const sync = (headers) => postJson("/api/sync/claim", { deviceId: "d", placementElo: null, items: [] }, headers).then((r) => r.status);
+      const cookie = `elodev_session=${token}`;
+      assert.equal(await sync({ cookie, origin: ORIGIN }), 200);
+      assert.equal(await sync({ cookie }), 401, "no Origin");
+      assert.equal(await sync({ cookie, origin: "https://sandbox.elodev.josefyang.com" }), 401, "sibling subdomain");
+      assert.equal(await sync({ cookie, origin: ORIGIN, authorization: "Bearer nope" }), 401, "a bad Bearer must not fall back to the cookie");
+      assert.equal(await sync({ authorization: `Bearer ${sha256(token)}` }), 401, "the stored hash is not a credential");
+      const out = await postJson("/api/auth/logout", {}, { cookie, origin: ORIGIN });
+      assert.match(cookieOf(out, "elodev_session"), /^elodev_session=; .*Max-Age=0$/);
+      assert.equal(await sync({ cookie, origin: ORIGIN }), 401);
+      assert.equal((await all("SELECT revoked FROM user_sessions WHERE token_hash = ?1", sha256(token)))[0].revoked, 1);
+    });
+    await check("desktop: 60 s single-use code + PKCE → session → sync → logout revokes", async () => {
+      const verifier = b64url(randomBytes(32));
+      const who = google("desk", "Désk Üser", "desk@x.test");
+      const newCode = async () => {
+        const res = await signIn("google", who, desktopParams(verifier));
+        assert.equal(cookieOf(res, "elodev_session"), undefined, "a desktop sign-in must not sign the browser in");
+        return new URL(res.headers.get("location")).searchParams.get("code");
+      };
+      const swap = (code, codeVerifier = verifier) => postJson("/api/auth/exchange", { code, codeVerifier });
+      const c1 = await newCode();
+      const [row] = await all("SELECT * FROM oauth_exchange_codes WHERE code_hash = ?1", sha256(c1));
+      assert.equal(row.expires_at - row.created_at, 60_000);
+      assert.equal((await swap(c1, b64url(randomBytes(32)))).status, 400);
+      assert.equal((await swap(c1)).status, 400, "a wrong verifier must burn the code");
+      const c2 = await newCode();
+      await DB.prepare("UPDATE oauth_exchange_codes SET expires_at = ?1 WHERE code_hash = ?2").bind(Date.now() - 1, sha256(c2)).run();
+      assert.equal((await swap(c2)).status, 400, "expired");
+      const c3 = await newCode();
+      const race = await Promise.all(Array.from({ length: 5 }, () => swap(c3)));
+      assert.deepEqual(race.map((r) => r.status).sort(), [200, 400, 400, 400, 400]);
+      assert.deepEqual(await all("SELECT 1 FROM oauth_exchange_codes WHERE code_hash = ?1", sha256(c3)), []);
+      const out = await race.find((r) => r.status === 200).json();
+      assert.deepEqual(Object.keys(out).sort(), ["expiresAt", "sessionToken", "user"]);
+      assert.deepEqual(out.user, { handle: "desk-user", displayName: "Désk Üser", avatarUrl: "https://img.test/a.png" });
+      const bearer = { authorization: `Bearer ${out.sessionToken}` };
+      const sync = () => postJson("/api/sync/claim", { deviceId: "d", placementElo: null, items: [] }, bearer);
+      assert.equal((await (await sync()).json()).profile.handle, "desk-user");
+      assert.equal((await postJson("/api/auth/logout", {}, bearer)).status, 200);
+      assert.equal((await sync()).status, 401);
+    });
+    await check("sessions slide: renewed for 90 days only below 30 days left, never after expiry", async () => {
+      const res = await signIn("github", github(8, "slider"));
+      const cookie = cookieOf(res, "elodev_session").split(";")[0];
+      const hash = sha256(cookie.split("=")[1]);
+      const DAY = 86_400_000;
+      const useWith = async (daysLeft) => {
+        await DB.prepare("UPDATE user_sessions SET expires_at = ?1 WHERE token_hash = ?2").bind(Date.now() + daysLeft * DAY, hash).run();
+        const r = await postJson("/api/sync/claim", { deviceId: "d", placementElo: null, items: [] }, { cookie, origin: ORIGIN });
+        const [{ expires_at }] = await all("SELECT expires_at FROM user_sessions WHERE token_hash = ?1", hash);
+        return { status: r.status, days: Math.round((expires_at - Date.now()) / DAY), cookie: Boolean(cookieOf(r, "elodev_session")) };
+      };
+      assert.deepEqual(await useWith(31), { status: 200, days: 31, cookie: false });
+      assert.deepEqual(await useWith(29), { status: 200, days: 90, cookie: true });
+      assert.deepEqual(await useWith(-1), { status: 401, days: -1, cookie: false });
+    });
+    await check("accounts link only through an address both providers verified; handles stay unique", async () => {
+      const ada = await webHandle("google", google("ada", "Ada L", "Ada@X.test"));
+      assert.equal(ada, "ada-l");
+      assert.equal(await webHandle("google", google("ada", "Ada Renamed", "ada@x.test")), ada, "same subject, same user");
+      const stranger = async (label, provider, who) => assert.notEqual(await webHandle(provider, who), ada, label);
+      await stranger("GitHub address not verified", "github", github(101, "ada-l", mail("ada@x.test", { verified: false })));
+      await stranger("GitHub address not primary", "github", github(102, "mallory", mail("ada@x.test", { primary: false }), mail("m@x.test")));
+      await stranger("same provider, recycled address", "google", google("ada-2", "Ada L", "ada@x.test"));
+      const grace = await webHandle("github", github(103, "grace", mail("grace@x.test")));
+      for (const unverified of [false, "true", undefined, 1])
+        assert.notEqual(await webHandle("google", { ...google(`g-${unverified}`, "Grace", "grace@x.test"), email_verified: unverified }), grace, `email_verified: ${unverified}`);
+      assert.equal(await webHandle("google", google("grace-g", "Grace H", "GRACE@x.test")), grace, "verified on both sides");
+      assert.deepEqual(await all("SELECT email FROM oauth_accounts WHERE provider_user_id IN ('101', 'g-false', 'g-true') AND email IS NOT NULL"), [], "unverified addresses are never stored");
+      const resold = await webHandle("github", github(105, "bob", mail("bob@resold.test")));
+      assert.notEqual(await webHandle("google", { ...google("old-owner", "Old Owner", "bob@resold.test"), hd: undefined }), resold, "an address Google does not host");
+      const gmail = await webHandle("github", github(106, "gmailer", mail("g@gmail.com")));
+      assert.equal(await webHandle("google", { ...google("gmailer", "G", "g@gmail.com"), hd: undefined }), gmail);
+      const again = await Promise.all([1, 2, 3].map(() => webHandle("github", github(104, "parallel", mail("p@x.test")))));
+      assert.equal(new Set(again).size, 1, "parallel first sign-ins create one user");
+      assert.equal(await webHandle("google", google("cjk", "山田", null)), "player");
+      assert.match(await webHandle("google", google("cjk2", "李", null)), /^player-[0-9a-f]{6}$/);
+    });
+    await check("cancelled and failed sign-ins return to where they began, without an account", async () => {
+      const [before] = await all("SELECT COUNT(*) AS n FROM users");
+      for (const [desktop, where] of [[undefined, "/claim?error="], [desktopParams("v".repeat(43)), "http://127.0.0.1:45671/callback?error="]]) {
+        const a = await start("github", desktop);
+        assert.ok((await callback("github", { error: "access_denied", state: a.state }, a.state)).headers.get("location").startsWith(`${where}access_denied`));
+        const b = await start("github", desktop);
+        assert.ok((await callback("github", { code: "bogus", state: b.state }, b.state)).headers.get("location").startsWith(`${where}server_error`));
+      }
+      assert.deepEqual(await all("SELECT COUNT(*) AS n FROM users"), [before]);
+      for (const gone of ["config", "token", "refresh"]) assert.equal((await call(`/api/auth/${gone}`)).status, 404);
+    });
+    await check("tokens, codes and client secrets never reach the Worker's logs", () => {
+      const logs = JSON.stringify(server.getLogs());
+      assert.ok(logs.includes("oauth callback failed"), "expected the failed sign-ins above to be logged");
+      for (const secret of [...tokens.keys(), "goog-secret", "gh-secret", "bogus"]) assert.ok(!logs.includes(secret));
+    });
+  } finally {
+    globalThis.fetch = nodeFetch;
+    await server.close();
+  }
+}
+
 async function main() {
   // ───────── 1. root pack ─────────
   console.log("\n[1] root pack");
@@ -196,6 +440,7 @@ async function main() {
     console.log("\n[3] desktop crate (cargo test)");
     await check("cargo test passes, including root-pack deserialization and Elo engine", () => {
       const r = spawnSync("cargo", ["test", "--manifest-path", join(TAURI, "Cargo.toml")], { encoding: "utf8", maxBuffer: 1 << 26 });
+      if (r.error) throw new Error(`cannot run cargo: ${r.error.message}`);
       const out = r.stdout + r.stderr;
       assert.equal(r.status, 0, out.slice(-3000));
       const ok = [...out.matchAll(/^test (\S+) \.\.\. ok$/gm)].map((m) => m[1]);
@@ -248,8 +493,52 @@ async function main() {
   });
   globalThis.fetch = realFetch;
 
-  // ───────── 5. live worker ─────────
-  console.log("\n[5] worker + D1 + R2 + sandbox");
+  // ───────── 5. direct OAuth ─────────
+  console.log("\n[5] Google + GitHub sign-in (real Worker + D1, provider doubles)");
+  await oauthChecks();
+
+  await check("verifier sends SANDBOX_URL the shared secret, and Access service-token headers only when both are set", async () => {
+    const { verifyBatch } = await importTs(join(CLOUD, "src/verifier_client.ts"), "verifier_client");
+    const env = { SANDBOX_URL: "https://sandbox.test/", SANDBOX_SHARED_SECRET: "shared" };
+    const calls = [];
+    let reply = () => Response.json({ results: [{ id: "a", passed: true, passedCount: 1, totalCount: 1, durationMs: 1, timedOut: false, error: null, output: "" }] });
+    globalThis.fetch = async (url, init) => (calls.push({ url, redirect: init.redirect, headers: Object.fromEntries(new Headers(init.headers)) }), reply());
+    try {
+      const run = async (extra) => (await verifyBatch({ ...env, ...extra }, [{ id: "a", code: "", testsPy: "" }]))[0];
+      assert.equal((await run({})).passed, true);
+      assert.equal(calls[0].url, "https://sandbox.test/verify-batch");
+      assert.equal(calls[0].headers["x-sandbox-secret"], "shared");
+      await run({ SANDBOX_CF_ACCESS_ID: "id.access" });
+      await run({ SANDBOX_CF_ACCESS_SECRET: "sec" });
+      for (const c of calls) assert.ok(!("cf-access-client-id" in c.headers) && !("cf-access-client-secret" in c.headers));
+      await run({ SANDBOX_CF_ACCESS_ID: "id.access", SANDBOX_CF_ACCESS_SECRET: "sec" });
+      assert.deepEqual([calls[3].headers["cf-access-client-id"], calls[3].headers["cf-access-client-secret"]], ["id.access", "sec"]);
+      // Access answers a refused token with a redirect to its login page.
+      reply = () => new Response(null, { status: 302, headers: { location: "https://login.test/" } });
+      assert.equal((await run({})).error, "sandbox_unavailable");
+      assert.ok(calls.every((c) => c.redirect === "manual"));
+      calls.length = 0;
+      assert.equal((await run({ SANDBOX_SHARED_SECRET: "" })).error, "sandbox_unavailable");
+      assert.equal(calls.length, 0, "must not call without a secret");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const cfg = readFileSync(join(CLOUD, "wrangler.jsonc"), "utf8");
+    assert.match(cfg, /"SANDBOX_URL": "https:\/\/[a-z0-9.-]+\.josefyang\.com"/);
+  });
+  await check("no trace of the old auth and sandbox hosts in apps/, infra/, packages/ and scripts/", () => {
+    const ls = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "--", "apps", "infra", "packages", "scripts", "pnpm-lock.yaml", "CLAUDE.md"], { cwd: ROOT, encoding: "utf8" });
+    const files = ls.stdout.split("\n").filter((f) => f && existsSync(join(ROOT, f)));
+    assert.ok(files.length > 50, ls.stderr);
+    for (const f of files) {
+      assert.ok(!f.endsWith("fly.toml"), f);
+      const hit = /supabase|firebase|fly\.(toml|io|dev)|fly_sandbox|jwt_signing_secret/i.exec(readFileSync(join(ROOT, f), "latin1"));
+      assert.equal(hit, null, `${f}: ${hit?.[0]}`);
+    }
+  });
+
+  // ───────── 6. live worker ─────────
+  console.log("\n[6] worker + D1 + R2 + sandbox");
   if (!existsSync(join(ROOT, "apps/web/dist/index.html"))) {
     const r = spawnSync("npx", ["--yes", "pnpm@9.15.9", "--filter", "@elodev/web", "build"], { cwd: ROOT, shell: WIN, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`web build failed\n${r.stdout}${r.stderr}`);
@@ -257,14 +546,16 @@ async function main() {
 
   const bundledPy = join(TAURI, "resources/python", WIN ? "python.exe" : "bin/python3");
   const sandboxPort = await freePort();
-  const SANDBOX_SECRET = b64url(randomBytes(24));
+  const SANDBOX_SHARED_SECRET = b64url(randomBytes(24));
   const sandbox = start(existsSync(bundledPy) ? bundledPy : "python3", ["-u", join(ROOT, "infra/sandbox/runner.py")], {
-    env: { ...process.env, PORT: String(sandboxPort), SANDBOX_SECRET, ELODEV_SANDBOX_ALLOW_INSECURE_DEV: "1", ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S: "8" },
+    env: { ...process.env, PORT: String(sandboxPort), SANDBOX_SHARED_SECRET, ELODEV_SANDBOX_ALLOW_INSECURE_DEV: "1",
+      // Windows starts Python slowly and has no rlimits. Elsewhere 8 s would exceed the 7 s CPU limit and hide the timeout.
+      ...(WIN && { ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S: "8" }) },
   });
   const sandboxUrl = `http://127.0.0.1:${sandboxPort}`;
   await waitFor(`${sandboxUrl}/healthz`, sandbox);
 
-  const verify = (items, secret = SANDBOX_SECRET) =>
+  const verify = (items, secret = SANDBOX_SHARED_SECRET) =>
     fetch(`${sandboxUrl}/verify-batch`, { method: "POST", headers: { "content-type": "application/json", "x-sandbox-secret": secret }, body: JSON.stringify({ items }) });
   await check("sandbox: pass / fail / infinite loop / env theft / bad secret / >10 items", async () => {
     const t = "from solution import f\n\ndef test_f():\n    assert f() == 1\n";
@@ -281,19 +572,10 @@ async function main() {
     assert.equal(by.bad.passed, false);
     assert.equal(by.loop.timedOut, true);
     assert.match(by.env.output, /ENV=/);
-    assert.ok(!by.env.output.includes(SANDBOX_SECRET) && !/SANDBOX_SECRET|USERPROFILE|HOME=/.test(by.env.output), by.env.output);
+    assert.ok(!by.env.output.includes(SANDBOX_SHARED_SECRET) && !/SANDBOX_SHARED_SECRET|USERPROFILE|HOME=/.test(by.env.output), by.env.output);
     assert.equal((await verify([{ id: "x", code: "", testsPy: "" }], "wrong")).status, 401);
     assert.equal((await verify(Array.from({ length: 11 }, (_, i) => ({ id: String(i), code: "", testsPy: "" })))).status, 400);
   });
-
-  // Supabase identity double: only the GET /auth/v1/user contract the Worker consumes.
-  const supa = createServer((req, res) => {
-    const ok = req.url === "/auth/v1/user" && req.headers.apikey === "anon" && req.headers.authorization === "Bearer sb-valid";
-    res.writeHead(ok ? 200 : 401, { "content-type": "application/json" });
-    res.end(ok ? JSON.stringify({ id: "sb-user-1", app_metadata: { provider: "github" }, user_metadata: { full_name: 'Smoke <b>"Tester"</b>' } }) : "{}");
-  });
-  await new Promise((r) => supa.listen(0, "127.0.0.1", r));
-  const supaUrl = `http://127.0.0.1:${supa.address().port}`;
 
   wrangler(["d1", "execute", "elodev", "--local", "--persist-to", STATE, "--file", "src/schema.sql"]);
   const seed = spawnSync(process.execPath, [join(ROOT, "scripts/seed_root_pack.mjs"), "--local", "--persist-to", STATE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CI: "1" } });
@@ -306,15 +588,12 @@ async function main() {
     writeFileSync(
       envFile,
       Object.entries({
-        JWT_SIGNING_SECRET: b64url(randomBytes(48)),
-        SANDBOX_SECRET,
+        SANDBOX_SHARED_SECRET,
         ADMIN_MCP_TOKEN: MCP_TOKEN,
         PIN_ATTEMPT_PEPPER: b64url(randomBytes(16)),
         CF_ACCESS_TEAM_DOMAIN: team,
         CF_ACCESS_AUD: aud,
-        SUPABASE_URL: supaUrl,
-        SUPABASE_ANON_KEY: "anon",
-        FLY_SANDBOX_URL: sandboxUrl,
+        SANDBOX_URL: sandboxUrl,
         DEV_BYPASS_ACCESS: String(bypass),
       })
         .map(([k, v]) => `${k}="${v}"`)
@@ -332,7 +611,7 @@ async function main() {
   const post = (base, path, body, headers = {}) =>
     fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body ?? {}) });
 
-  // 5a. Access enforced
+  // 6a. Access enforced
   let w = await startWorker(false);
   const strictWorkerLogs = w.child;
   await check("admin API + page + MCP fail closed with 401", async () => {
@@ -363,35 +642,24 @@ async function main() {
     assert.equal((await fetch(`${w.base}/api/nope`)).status, 404);
   });
 
-  // 5b. loopback claim
+  // 6b. desktop claim. Section 5 covers how a code is issued; here one is planted as the callback would store it.
   const handle = "smoke-tester";
-  let tokens;
-  await check("loopback claim: exchange → PKCE token; wrong verifier and code replay rejected", async () => {
-    const verifier = b64url(randomBytes(32));
-    const state = b64url(randomBytes(16));
-    const req = { supabaseAccessToken: "sb-valid", port: 45671, state, challenge: b64url(createHash("sha256").update(verifier).digest()), handle };
-    assert.equal((await post(w.base, "/api/auth/exchange", { ...req, supabaseAccessToken: "nope" })).status, 401);
-    const codeFrom = async () => {
-      const r = await post(w.base, "/api/auth/exchange", req);
-      const j = await r.json();
-      assert.equal(r.status, 200, JSON.stringify(j));
-      const u = new URL(j.redirectUrl);
-      assert.equal(u.origin, "http://127.0.0.1:45671");
-      assert.equal(u.searchParams.get("state"), state);
-      return u.searchParams.get("code");
-    };
-    const c1 = await codeFrom();
-    assert.equal((await post(w.base, "/api/auth/token", { code: c1, codeVerifier: b64url(randomBytes(32)) })).status, 400);
-    assert.equal((await post(w.base, "/api/auth/token", { code: c1, codeVerifier: verifier })).status, 400, "code must burn after a wrong verifier");
-    const c2 = await codeFrom();
-    const r = await post(w.base, "/api/auth/token", { code: c2, codeVerifier: verifier });
-    tokens = await r.json();
-    assert.equal(r.status, 200, JSON.stringify(tokens));
-    assert.equal(tokens.handle, handle);
-    assert.equal((await post(w.base, "/api/auth/token", { code: c2, codeVerifier: verifier })).status, 400, "replay");
+  let sessionToken;
+  await check("desktop claim on the live worker: code + PKCE verifier → session stored only as a hash", async () => {
+    const [verifier, code, userId] = [b64url(randomBytes(32)), b64url(randomBytes(32)), randomUUID()];
+    const now = Date.now();
+    d1(`INSERT INTO users (id, handle, display_name, auth_provider, auth_subject, created_at, updated_at) VALUES ('${userId}', '${handle}', 'Smoke <b>"Tester"</b>', 'github', 'github:1', ${now}, ${now});
+        INSERT INTO oauth_exchange_codes (code_hash, user_id, code_challenge, state, port, created_at, expires_at) VALUES ('${sha256(code)}', '${userId}', '${b64url(createHash("sha256").update(verifier).digest())}', 'x', 45671, ${now}, ${now + 60_000});`);
+    const r = await post(w.base, "/api/auth/exchange", { code, codeVerifier: verifier });
+    const j = await r.json();
+    assert.equal(r.status, 200, JSON.stringify(j));
+    assert.equal(j.user.handle, handle);
+    sessionToken = j.sessionToken;
+    assert.deepEqual(d1("SELECT token_hash FROM user_sessions"), [{ token_hash: sha256(sessionToken) }]);
+    assert.equal((await post(w.base, "/api/auth/exchange", { code, codeVerifier: verifier })).status, 400, "replay");
   });
   const claim = (items, placementElo = 400) =>
-    post(w.base, "/api/sync/claim", { deviceId: "smoke", placementElo, items }, { authorization: `Bearer ${tokens.accessToken}` });
+    post(w.base, "/api/sync/claim", { deviceId: "smoke", placementElo, items }, { authorization: `Bearer ${sessionToken}` });
   const item = (id, code) => ({ localId: randomUUID(), problemId: id, packVersion: manifest.version, code, grade: "easy", skipAttempt: false, skillId: null, elapsedMs: 60_000, solvedAt: new Date().toISOString() });
   await check("offline solves verified server-side: real solutions accepted, bogus rejected, idempotent", async () => {
     const good1 = item("elo_001", raw("elo_001").reference_solution);
@@ -429,11 +697,11 @@ async function main() {
     for (const a of anc(pick.s)) assert.ok(["practiced", "mastered"].includes(state.get(a)), a);
     assert.ok(!["practiced", "mastered"].includes(state.get(pick.extra)), `${pick.extra} must not be credited`);
   });
-  await check("refresh tokens rotate; reuse of an old one revokes the session family", async () => {
-    const r1 = await (await post(w.base, "/api/auth/refresh", { refreshToken: tokens.refreshToken })).json();
-    assert.ok(r1.refreshToken && r1.refreshToken !== tokens.refreshToken);
-    assert.equal((await post(w.base, "/api/auth/refresh", { refreshToken: tokens.refreshToken })).status, 401);
-    assert.equal((await post(w.base, "/api/auth/refresh", { refreshToken: r1.refreshToken })).status, 401);
+  await check("logout revokes the desktop session at once", async () => {
+    assert.equal((await claim([])).status, 200);
+    assert.equal((await post(w.base, "/api/auth/logout", {}, { authorization: `Bearer ${sessionToken}` })).status, 200);
+    assert.equal((await claim([])).status, 401);
+    assert.deepEqual(d1("SELECT revoked FROM user_sessions"), [{ revoked: 1 }]);
   });
   await check("SVG badges: card + pill valid and escaped; unknown handle is a 404 SVG; profile is live", async () => {
     const profile = await (await fetch(`${w.base}/api/profile/${handle}`)).json();
@@ -453,7 +721,7 @@ async function main() {
   killTree(w.child);
   await new Promise((r) => setTimeout(r, 1500));
 
-  // 5c. admin + MCP (dev bypass on)
+  // 6c. admin + MCP (dev bypass on)
   w = await startWorker(true);
   let rpcId = 0;
   const rpc = async (method, params) => {
@@ -556,9 +824,8 @@ async function main() {
     assert.ok(d1("SELECT COUNT(*) AS n FROM skills_tree WHERE json_valid(prereqs_json)")[0].n > 10);
   });
   await check("PINs and tokens never reach worker logs", () => {
-    for (const log of [strictWorkerLogs.log, w.child.log]) for (const s of [PIN, MCP_TOKEN, SANDBOX_SECRET]) assert.ok(!log.includes(s));
+    for (const log of [strictWorkerLogs.log, w.child.log]) for (const s of [PIN, MCP_TOKEN, SANDBOX_SHARED_SECRET, sessionToken]) assert.ok(!log.includes(s));
   });
-  supa.close();
 }
 
 let crashed = null;

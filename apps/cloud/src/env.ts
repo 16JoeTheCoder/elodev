@@ -5,16 +5,20 @@ export interface Env {
   R2_PACKS_BUCKET: R2Bucket;
   // vars
   PUBLIC_ORIGIN: string;
-  FLY_SANDBOX_URL: string;
+  SANDBOX_URL: string;
   GITHUB_REPO: string;
   DEV_BYPASS_ACCESS?: string;
   // account-specific (wrangler secret put)
   CF_ACCESS_TEAM_DOMAIN: string;
   CF_ACCESS_AUD: string;
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  JWT_SIGNING_SECRET: string;
-  SANDBOX_SECRET: string;
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET: string;
+  GITHUB_CLIENT_ID: string;
+  GITHUB_CLIENT_SECRET: string;
+  SANDBOX_SHARED_SECRET: string;
+  /** Access service token for SANDBOX_URL; sent only when both are set. */
+  SANDBOX_CF_ACCESS_ID?: string;
+  SANDBOX_CF_ACCESS_SECRET?: string;
   ADMIN_MCP_TOKEN: string;
   PIN_ATTEMPT_PEPPER: string;
   CF_ACCESS_SERVICE_CLIENT_ID?: string;

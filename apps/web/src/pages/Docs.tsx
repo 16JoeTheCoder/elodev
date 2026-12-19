@@ -88,10 +88,15 @@ export default function Docs() {
           <p>You can play offline without an account. Claiming gives you a public profile and a place on the leaderboard.</p>
           <ol>
             <li>In the desktop app, choose to claim your profile. Your browser opens this site.</li>
-            <li>Sign in with GitHub or Google. The first time, pick a handle: 3–24 characters, using a–z, 0–9, <code>_</code> or <code>-</code>.</li>
-            <li>The browser hands a one-time code back to the app at <code>127.0.0.1</code>. The code works once and expires after two minutes.</li>
+            <li>Sign in with GitHub or Google. The first time, your public handle is made from your GitHub username or your Google name, with a short suffix if it is taken.</li>
+            <li>The browser hands a one-time code back to the app at <code>127.0.0.1</code>. The code works once and expires after a minute.</li>
             <li>The app uploads your passing solutions. The server runs each one against the tests again, and only those that pass count.</li>
           </ol>
+          <p>
+            If you later sign in with the other provider, you get the same profile as long as both accounts have the same verified email address, and Google
+            hosts it (Gmail or Google Workspace). The app stays
+            linked while you keep syncing. After a break of a month or more it may ask you to sign in again.
+          </p>
           <p>If sign-in finishes but the app doesn’t react, check that it is still open, then start the claim again from the app.</p>
         </Section>
 

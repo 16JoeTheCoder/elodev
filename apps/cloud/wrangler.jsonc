@@ -18,13 +18,14 @@
   "r2_buckets": [{ "binding": "R2_PACKS_BUCKET", "bucket_name": "elodev-packs" }],
   "vars": {
     "PUBLIC_ORIGIN": "https://elodev.josefyang.com",
-    "FLY_SANDBOX_URL": "https://elodev-sandbox.fly.dev",
-    "GITHUB_REPO": "josefyang/elodev",
+    "SANDBOX_URL": "https://sandbox.elodev.josefyang.com",
+    "GITHUB_REPO": "16JoeTheCoder/elodev",
     "DEV_BYPASS_ACCESS": "false"
   },
   "observability": { "enabled": true }
   // Account-specific values set with `wrangler secret put` (see HANDOFF.md):
-  //   CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, SUPABASE_URL, SUPABASE_ANON_KEY,
-  //   JWT_SIGNING_SECRET, SANDBOX_SECRET, ADMIN_MCP_TOKEN, PIN_ATTEMPT_PEPPER,
+  //   CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+  //   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, SANDBOX_SHARED_SECRET, ADMIN_MCP_TOKEN, PIN_ATTEMPT_PEPPER,
+  //   SANDBOX_CF_ACCESS_ID + SANDBOX_CF_ACCESS_SECRET (optional: Access service token for SANDBOX_URL),
   //   CF_ACCESS_SERVICE_CLIENT_ID (optional: Access service token allowed on /mcp)
 }

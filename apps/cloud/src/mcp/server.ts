@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { verifyAccess } from "../auth/cf_access";
 import { apiError, type Env } from "../env";
-import { constantTimeEqualStrings } from "../routes/auth";
+import { constantTimeEqualStrings } from "../auth/crypto";
 import { pinKeyFor } from "./pin_guard";
 import { registerTools } from "./tools";
 

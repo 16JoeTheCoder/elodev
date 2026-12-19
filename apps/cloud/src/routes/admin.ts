@@ -15,7 +15,8 @@ import {
 import type { AccessIdentity } from "../auth/cf_access";
 import { apiError, json, type Env } from "../env";
 import { getPinStatus, PIN_RE, resetLockouts, setPin, setPinEnabled } from "../mcp/pin_guard";
-import { readJson, sha256Hex } from "./auth";
+import { sha256Hex } from "../auth/crypto";
+import { readJson } from "./auth";
 import { getActiveRelease, listReleases, PACK_ID, SEMVER_RE, toPackRelease, type PackReleaseRow } from "./packs";
 import { loadSkillDefs } from "./profile";
 
