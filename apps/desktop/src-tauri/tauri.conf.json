@@ -67,7 +67,7 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": ["https://github.com/josefyang/elodev/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/16JoeTheCoder/elodev/releases/latest/download/latest.json"],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE2RURBNjQxQkY2Q0RBNzUKUldSMTJteS9RYWJ0RmlsbVNraU5LZnhrSTlFVGluK0FFQ240M2s0N2NyREpibElJdGl2L1cxck4K",
       "windows": {
         "installMode": "passive"

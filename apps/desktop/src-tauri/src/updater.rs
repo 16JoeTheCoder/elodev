@@ -13,8 +13,8 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::contracts::{AppUpdateInfo, AppUpdateKind, EVENT_APP_UPDATE};
 
-const RELEASE_PAGE: &str = "https://github.com/josefyang/elodev/releases/latest";
-const LATEST_JSON: &str = "https://github.com/josefyang/elodev/releases/latest/download/latest.json";
+const RELEASE_PAGE: &str = "https://github.com/16JoeTheCoder/elodev/releases/latest";
+const LATEST_JSON: &str = "https://github.com/16JoeTheCoder/elodev/releases/latest/download/latest.json";
 /// Gives the webview time to register its listener.
 const STARTUP_DELAY: Duration = Duration::from_secs(5);
 

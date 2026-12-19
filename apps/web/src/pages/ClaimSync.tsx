@@ -7,9 +7,9 @@ const CSS = `
 .cl h1 { margin: 0 0 var(--space-2); font-size: 30px; line-height: 1.15; letter-spacing: -0.03em; }
 .cl p { margin: 0 0 var(--space-4); color: var(--text-muted); }
 .cl-stack { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
-.cl-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 var(--space-4); border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: var(--void); color: var(--text); font: 600 15px var(--font-sans); text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
-.cl-btn:hover { border-color: var(--cobalt); background: var(--elevated); }
-.cl-link { border: 0; padding: 0; background: none; color: var(--cobalt); font: 500 14px var(--font-sans); cursor: pointer; }
+.cl-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 var(--space-4); border-radius: var(--radius-sharp); border: 1px solid var(--hairline-strong); background: var(--void); color: var(--text); font: 600 15px var(--font-sans); text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.cl-btn:hover { border-color: var(--hairline-hover); background: var(--elevated); color: var(--ice); }
+.cl-link { border: 0; padding: 0; background: none; color: var(--cyan); font: 500 14px var(--font-sans); cursor: pointer; }
 .cl p.cl-err { color: var(--fail); }
 .cl p.cl-note { margin: 0; font-size: 14px; }
 `;
@@ -101,7 +101,7 @@ export default function ClaimSync() {
           <>
             <h1>Start again from the desktop app</h1>
             <p>This link is incomplete, so it can’t be matched to your computer. Open Elodev and choose to claim your profile again.</p>
-            <Link className="text-cobalt" to="/docs#claim">How claiming works</Link>
+            <Link className="text-cyan" to="/docs#claim" viewTransition>How claiming works</Link>
           </>
         )}
       </section>

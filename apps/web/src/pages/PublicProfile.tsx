@@ -10,12 +10,12 @@ const CSS = `
 .pp h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .pp h2 { margin: 0 0 var(--space-4); font-size: 18px; letter-spacing: -0.02em; }
 .pp-head { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
-.pp-avatar { width: 80px; height: 80px; border-radius: 20px; object-fit: cover; border: 1px solid var(--hairline-strong); background: var(--elevated);
-  display: grid; place-items: center; font: 700 30px var(--font-mono); color: var(--cobalt); flex: none; }
+.pp-avatar { width: 80px; height: 80px; border-radius: var(--radius-card); object-fit: cover; border: 1px solid var(--hairline-strong); background: var(--elevated);
+  display: grid; place-items: center; font: 700 30px var(--font-mono); color: var(--cyan); flex: none; }
 .pp-id { flex: 1 1 220px; min-width: 0; }
-.pp-id p { margin: var(--space-1) 0 0; color: var(--text-muted); }
+.pp-id p { margin: var(--space-1) 0 0; color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; }
 .pp-rating { text-align: right; }
-.pp-rating strong { display: block; font: 700 60px/1 var(--font-mono); letter-spacing: -0.05em; }
+.pp-rating strong { display: block; font: 700 60px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.05em; color: var(--ice); }
 .pp-facts { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-4); }
 .pp-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
 .pp-badge { padding: var(--space-3); }
@@ -30,8 +30,8 @@ const CSS = `
 .pp-embed { display: grid; gap: var(--space-3); justify-items: start; }
 .pp-embed img { max-width: 100%; height: auto; }
 .pp-embed code { display: block; width: 100%; padding: var(--space-3); font-size: 12px; overflow-wrap: anywhere; color: var(--text-muted); }
-.pp-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; }
-.pp-btn:hover { border-color: var(--cobalt); }
+.pp-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-sharp); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out); }
+.pp-btn:hover { border-color: var(--hairline-hover); color: var(--ice); }
 @media (max-width: 860px) { .pp { grid-template-columns: 1fr; } .pp-rating { text-align: left; } }
 `;
 
@@ -120,7 +120,9 @@ export default function PublicProfile() {
 
       <section className="bento-card pp-wide">
         <h2>Skill map</h2>
-        <SkillTreeCanvas readOnly nodes={p.skills} height={460} />
+        <div data-lenis-prevent-touch data-lenis-prevent-horizontal>
+          <SkillTreeCanvas readOnly nodes={p.skills} height={460} />
+        </div>
       </section>
 
       <section className="bento-card">

@@ -11,20 +11,20 @@ const CSS = `
 .lb-scroll { overflow-x: auto; }
 .lb table { width: 100%; border-collapse: collapse; }
 .lb th, .lb td { padding: 12px var(--space-4); text-align: left; white-space: nowrap; }
-.lb th { font-size: 12px; font-weight: 500; color: var(--text-dim); }
-.lb tbody tr { border-top: 1px solid var(--hairline); }
+.lb th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--font-mono); color: var(--text-dim); }
+.lb tbody tr { border-top: 1px solid var(--hairline); transition: background var(--dur-fast) var(--ease-out); }
 .lb tbody tr:hover { background: var(--elevated); }
-.lb .num { text-align: right; font-family: var(--font-mono); }
-.lb-elo { font-weight: 700; font-size: 16px; }
-.lb-top .num:first-child { color: var(--cobalt); font-weight: 700; }
+.lb .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.lb-elo { font-weight: 700; font-size: 16px; color: var(--ice); }
+.lb-top .num:first-child { color: var(--cyan); font-weight: 700; }
 .lb-player { display: flex; align-items: center; gap: var(--space-3); color: var(--text); text-decoration: none; }
-.lb-player:hover b { color: var(--cobalt); }
-.lb-player small { display: block; color: var(--text-dim); }
-.lb-av { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; background: var(--elevated); border: 1px solid var(--hairline); display: grid; place-items: center; font: 700 13px var(--font-mono); color: var(--text-muted); }
+.lb-player:hover b { color: var(--cyan); }
+.lb-player small { display: block; color: var(--text-dim); font-family: var(--font-mono); }
+.lb-av { width: 32px; height: 32px; border-radius: var(--radius-sharp); object-fit: cover; background: var(--elevated); border: 1px solid var(--hairline); display: grid; place-items: center; font: 700 13px var(--font-mono); color: var(--cyan); }
 .lb-msg { padding: var(--space-6) var(--space-5); color: var(--text-muted); }
-.lb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--hairline); color: var(--text-muted); flex-wrap: wrap; }
-.lb-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; }
-.lb-btn:hover:not(:disabled) { border-color: var(--cobalt); } .lb-btn:disabled { opacity: 0.4; cursor: default; }
+.lb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--hairline); color: var(--text-muted); flex-wrap: wrap; font-family: var(--font-mono); font-size: 12px; }
+.lb-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-sharp); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out); }
+.lb-btn:hover:not(:disabled) { border-color: var(--hairline-hover); color: var(--ice); } .lb-btn:disabled { opacity: 0.4; cursor: default; }
 .lb-foot div { display: flex; gap: var(--space-2); }
 `;
 
@@ -80,7 +80,7 @@ export default function Leaderboard() {
           </div>
         ) : (
           <>
-            <div className="lb-scroll">
+            <div className="lb-scroll" data-lenis-prevent-horizontal>
               <table>
                 <thead>
                   <tr>
@@ -97,7 +97,7 @@ export default function Leaderboard() {
                     <tr key={e.handle} className={e.rank <= 3 ? "lb-top" : undefined}>
                       <td className="num">{e.rank}</td>
                       <td>
-                        <Link className="lb-player" to={`/u/${encodeURIComponent(e.handle)}`}>
+                        <Link className="lb-player" to={`/u/${encodeURIComponent(e.handle)}`} viewTransition>
                           {e.avatarUrl ? (
                             <img className="lb-av" src={e.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
                           ) : (

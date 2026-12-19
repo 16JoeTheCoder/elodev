@@ -258,7 +258,7 @@ function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className }: S
             <MiniMap
               position="bottom-right"
               pannable
-              zoomable
+              zoomable={!readOnly}
               nodeClassName={minimapClass}
               nodeBorderRadius={6}
               ariaLabel="Skill tree overview"

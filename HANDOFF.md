@@ -3,7 +3,7 @@
 Merge to `main` first; the server clones it.
 
 ## 1. Cloudflare Zero Trust
-- Tunnel: create one, copy its token, route `sandbox.elodev.josefyang.com` → `http://sandbox:8080`. **Free SSL does not cover two-level names:** buy an Advanced Certificate, or use `elodev-sandbox.josefyang.com` here and as `SANDBOX_URL`.
+- Tunnel: create one, copy its token, route `elodev-sandbox.josefyang.com` → `http://sandbox:8080` (matches `SANDBOX_URL` in `apps/cloud/wrangler.jsonc` and is covered by Free Universal SSL).
 - Access app on `/admin*` and `/api/admin/*`; note its AUD.
 - Optional: Access service token on the sandbox host; set `SANDBOX_CF_ACCESS_ID` and `SANDBOX_CF_ACCESS_SECRET`.
 
@@ -35,8 +35,7 @@ node ../../scripts/seed_root_pack.mjs --remote
 `ADMIN_MCP_TOKEN`: 16+ characters.
 
 ## 5. Desktop
-**Blocked:** `updater.rs` and `tauri.conf.json` still name `josefyang/elodev`, an unregistered account. Fix first, then:
-Set Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (back it up) and `..._PASSWORD`, push tag `v1.0.0`.
+Set Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (back it up) and `..._PASSWORD`, then push tag `v1.0.0` to `16JoeTheCoder/elodev`.
 
 ## Known limits
 - A submission can fake its own pass.
