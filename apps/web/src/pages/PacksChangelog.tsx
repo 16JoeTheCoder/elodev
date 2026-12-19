@@ -7,15 +7,16 @@ const CSS = `
 .pk > p { margin: 0 0 var(--space-5); color: var(--text-muted); max-width: 62ch; }
 .pk ol { list-style: none; margin: 0; padding: 0 0 0 var(--space-5); border-left: 1px solid var(--hairline-strong); display: grid; gap: var(--space-4); }
 .pk li { position: relative; }
-.pk li::before { content: ""; position: absolute; left: calc(-1 * var(--space-5) - 5px); top: 30px; width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); z-index: 1; }
-.pk li[data-active="true"]::before { background: var(--cobalt); box-shadow: 0 0 0 5px var(--cobalt-glow); }
+.pk li::before { content: ""; position: absolute; left: calc(-1 * var(--space-5) - 5px); top: 30px; width: 9px; height: 9px; border-radius: 2px; background: var(--text-dim); z-index: 1; }
+.pk li[data-active="true"]::before { background: var(--cyan); box-shadow: 0 0 0 5px var(--cyan-glow); }
 .pk-top { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.pk-top h2 { margin: 0; font: 700 22px var(--font-mono); }
-.pk-top time { margin-left: auto; color: var(--text-dim); }
-.pk-notes { margin: var(--space-3) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pk-sha { display: block; padding: var(--space-2) var(--space-3); font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
-.pk-foot { display: flex; justify-content: space-between; margin-top: var(--space-3); color: var(--text-muted); }
-.pk-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; }
+.pk-top h2 { margin: 0; font: 700 22px var(--font-mono); color: var(--ice); }
+.pk-top time { margin-left: auto; color: var(--text-dim); font-family: var(--font-mono); font-size: 12px; }
+.pk-notes { margin: var(--space-3) 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-muted); }
+.pk-sha { display: block; padding: var(--space-2) var(--space-3); font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; border-radius: var(--radius-sharp); }
+.pk-foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-3); color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; }
+.pk-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-sharp); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out); }
+.pk-btn:hover { border-color: var(--hairline-hover); color: var(--ice); }
 `;
 
 export default function PacksChangelog() {
@@ -60,7 +61,7 @@ export default function PacksChangelog() {
               <article className={`bento-card${r.isActive ? " ambient-violet" : ""}`}>
                 <div className="pk-top">
                   <h2>{r.version}</h2>
-                  {r.isActive && <span className="pill text-cobalt">Active</span>}
+                  {r.isActive && <span className="pill text-cyan">Active</span>}
                   <time dateTime={r.publishedAt}>
                     {new Date(r.publishedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
                   </time>
@@ -69,7 +70,7 @@ export default function PacksChangelog() {
                 <code className="elevated pk-sha">sha256 {r.sha256}</code>
                 <div className="pk-foot">
                   <span>{r.problemCount} problems</span>
-                  <a className="text-cobalt" href={API.packDownload(r.version)}>Download zip</a>
+                  <a className="text-cyan" href={API.packDownload(r.version)}>Download zip</a>
                 </div>
               </article>
             </li>

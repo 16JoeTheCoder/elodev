@@ -15,20 +15,20 @@ import {
 const CSS = `
 .dc { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .dc-toc { position: sticky; top: 84px; display: grid; gap: var(--space-1); }
-.dc-toc a { color: var(--text-muted); text-decoration: none; padding: 6px 10px; border-radius: var(--radius-control); }
-.dc-toc a:hover { color: var(--text); background: var(--elevated); }
+.dc-toc a { color: var(--text-muted); text-decoration: none; padding: 6px 10px; border-radius: var(--radius-sharp); font-size: 13px; border: 1px solid transparent; transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.dc-toc a:hover { color: var(--ice); background: var(--elevated); border-color: var(--hairline); }
 .dc-body { display: grid; gap: var(--space-4); max-width: 800px; min-width: 0; }
 .dc-body h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -0.035em; line-height: 1.1; }
 .dc-body section { scroll-margin-top: 84px; min-width: 0; }
-.dc-body h2 { margin: 0 0 var(--space-3); font-size: 22px; letter-spacing: -0.02em; }
-.dc-body h3 { margin: var(--space-5) 0 var(--space-2); font-size: 15px; }
+.dc-body h2 { margin: 0 0 var(--space-3); font-size: 21px; letter-spacing: -0.025em; color: var(--ice); }
+.dc-body h3 { margin: var(--space-5) 0 var(--space-2); font-size: 14px; font-family: var(--font-mono); color: var(--cyan); text-transform: uppercase; letter-spacing: 0.05em; }
 .dc-body p, .dc-body li { color: var(--text-muted); font-size: 15px; line-height: 1.65; }
 .dc-body p { margin: 0 0 var(--space-3); } .dc-body li { margin-bottom: 6px; }
 .dc-body ul, .dc-body ol { margin: 0 0 var(--space-3); padding-left: 1.3em; }
-.dc-body pre { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); overflow-x: auto; font-size: 13px; }
-.dc-body p code, .dc-body li code { color: var(--text); font-size: 0.9em; overflow-wrap: anywhere; }
-.dc-body table { border-collapse: collapse; width: 100%; } .dc-body td, .dc-body th { padding: 7px 0; border-top: 1px solid var(--hairline); text-align: left; }
-.dc-body th { color: var(--text-dim); font-weight: 500; font-size: 12px; border-top: 0; }
+.dc-body pre { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); overflow-x: auto; font-size: 13px; background: #060911; border-radius: var(--radius-sharp); }
+.dc-body p code, .dc-body li code { color: var(--ice); font-size: 0.9em; overflow-wrap: anywhere; }
+.dc-body table { border-collapse: collapse; width: 100%; } .dc-body td, .dc-body th { padding: 8px 0; border-top: 1px solid var(--hairline); text-align: left; }
+.dc-body th { color: var(--text-dim); font-weight: 600; font-size: 11px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; border-top: 0; }
 @media (max-width: 860px) { .dc { grid-template-columns: minmax(0, 1fr); } .dc-toc { position: static; display: flex; flex-wrap: wrap; } }
 `;
 
@@ -50,7 +50,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 const Code = ({ children }: { children: string }) => (
-  <pre className="elevated">
+  <pre className="elevated" data-lenis-prevent-horizontal>
     <code>{children}</code>
   </pre>
 );

@@ -1,17 +1,22 @@
-/* ELODEV OBSIDIAN TOKENS (frozen). Import once per app: @import "@elodev/ui/tokens.css"; */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap");
+/* ELODEV SHARP COOL DARK TOKENS. Import once per app: @import "@elodev/ui/tokens.css"; */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
 
 :root {
-  --void: #050507;
-  --card: #0c0c12;
-  --elevated: #12121b;
-  --hairline: rgba(255, 255, 255, 0.08);
-  --hairline-strong: rgba(255, 255, 255, 0.14);
+  --void: #04060a;
+  --surface: #0a0f18;
+  --card: #0a0f18;
+  --elevated: #101827;
+  --hairline: rgba(148, 163, 184, 0.14);
+  --hairline-strong: rgba(148, 163, 184, 0.24);
+  --hairline-hover: rgba(56, 189, 248, 0.45);
 
   --cobalt: #3b82f6;
-  --cobalt-glow: rgba(59, 130, 246, 0.22);
-  --violet: #7c3aed;
-  --violet-glow: rgba(124, 58, 237, 0.18);
+  --cobalt-glow: rgba(59, 130, 246, 0.24);
+  --cyan: #06b6d4;
+  --cyan-glow: rgba(6, 182, 212, 0.22);
+  --ice: #e0f2fe;
+  --violet: #6366f1;
+  --violet-glow: rgba(99, 102, 241, 0.16);
   --pass: #10b981;
   --pass-glow: rgba(16, 185, 129, 0.18);
   --warn: #f59e0b;
@@ -19,13 +24,14 @@
 
   --text: #f8fafc;
   --text-muted: #94a3b8;
-  --text-dim: #64748b;
+  --text-dim: #7c90ac;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
-  --radius-card: 16px;
-  --radius-control: 10px;
+  --radius-sharp: 6px;
+  --radius-control: 8px;
+  --radius-card: 10px;
   --radius-pill: 999px;
 
   --space-1: 4px;
@@ -70,28 +76,35 @@ pre,
 kbd,
 .mono {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {
   background: var(--cobalt-glow);
+  color: var(--ice);
 }
 
 :focus-visible {
-  outline: 2px solid var(--cobalt);
+  outline: 2px solid var(--cyan);
   outline-offset: 2px;
 }
 
-/* Bento card: 16px radius, 1px hairline, subtle top radial light bleed. */
+/* Sharp cool bento card: 10px radius, 1px slate hairline, subtle ice specular top edge. */
 .bento-card {
   position: relative;
   background:
-    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 60%),
-    var(--card);
+    radial-gradient(120% 55% at 50% 0%, rgba(224, 242, 254, 0.04) 0%, rgba(224, 242, 254, 0) 62%),
+    var(--surface);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
   padding: var(--space-5);
   overflow: hidden;
   isolation: isolate;
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
 
 .bento-card::before {
@@ -99,11 +112,11 @@ kbd,
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.24), transparent);
   pointer-events: none;
 }
 
-/* Volumetric center cobalt beam. */
+/* Volumetric center cobalt-cyan beam. */
 .cobalt-beam {
   position: relative;
   isolation: isolate;
@@ -115,25 +128,25 @@ kbd,
   z-index: -1;
   left: 50%;
   top: -20%;
-  width: min(520px, 90%);
+  width: min(560px, 92%);
   height: 140%;
   transform: translateX(-50%);
   background:
-    radial-gradient(50% 45% at 50% 30%, var(--cobalt-glow) 0%, rgba(59, 130, 246, 0.06) 55%, transparent 75%),
-    linear-gradient(180deg, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0) 70%);
-  filter: blur(24px);
+    radial-gradient(50% 45% at 50% 28%, var(--cobalt-glow) 0%, rgba(6, 182, 212, 0.08) 55%, transparent 78%),
+    linear-gradient(180deg, rgba(59, 130, 246, 0.16) 0%, rgba(6, 182, 212, 0) 70%);
+  filter: blur(28px);
   pointer-events: none;
 }
 
-/* Subtle dark violet card glow. */
+/* Cool indigo-cyan card accent (retains class name for Desktop compatibility). */
 .ambient-violet {
   box-shadow:
-    0 0 0 1px rgba(124, 58, 237, 0.12),
-    0 24px 80px -24px var(--violet-glow);
+    0 0 0 1px rgba(56, 189, 248, 0.12),
+    0 24px 80px -24px var(--cobalt-glow);
   background:
-    radial-gradient(80% 70% at 100% 100%, var(--violet-glow) 0%, transparent 60%),
-    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 60%),
-    var(--card);
+    radial-gradient(85% 70% at 100% 100%, var(--cyan-glow) 0%, transparent 58%),
+    radial-gradient(120% 60% at 50% 0%, rgba(224, 242, 254, 0.04) 0%, transparent 60%),
+    var(--surface);
 }
 
 .elevated {
@@ -169,6 +182,14 @@ kbd,
 
 .text-cobalt {
   color: var(--cobalt);
+}
+
+.text-cyan {
+  color: var(--cyan);
+}
+
+.text-ice {
+  color: var(--ice);
 }
 
 @media (prefers-reduced-motion: reduce) {
