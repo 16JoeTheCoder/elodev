@@ -1,0 +1,2 @@
+# Pack files are SHA-256 verified; Windows checkouts must not rewrite line endings.
+* text=auto eol=lf
