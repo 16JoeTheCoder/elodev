@@ -13,7 +13,7 @@
     "run_worker_first": ["/api/*", "/badge/*", "/mcp", "/admin", "/admin/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "elodev" }
+    { "binding": "DB", "database_name": "elodev", "database_id": "18255cf1-407e-4c99-8dac-cf6ffd5962f9" }
   ],
   "r2_buckets": [{ "binding": "R2_PACKS_BUCKET", "bucket_name": "elodev-packs" }],
   "vars": {
