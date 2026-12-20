@@ -1,7 +1,8 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router";
 import { MotionConfig } from "motion/react";
-import Landing from "./pages/Landing";
+import { API, type DownloadInfo } from "@elodev/contracts";
+import Landing, { detectDefaultOs } from "./pages/Landing";
 import { scrollToTopImmediate, useSmoothScroll } from "./lib/smoothScroll";
 
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
@@ -21,6 +22,21 @@ const LINKS: ReadonlyArray<readonly [string, string, boolean?]> = [
   ["/docs", "Docs"],
 ];
 
+/** Direct installer link for this OS; the releases page until the API answers. */
+function useInstallerUrl(): string {
+  const [url, setUrl] = useState(RELEASES_URL);
+  useEffect(() => {
+    fetch(API.downloads)
+      .then((r) => (r.ok ? (r.json() as Promise<DownloadInfo>) : null))
+      .then((d) => {
+        const asset = detectDefaultOs() === "linux" ? d?.deb : d?.exe;
+        if (asset) setUrl(asset.url);
+      })
+      .catch(() => {});
+  }, []);
+  return url;
+}
+
 function NotFound() {
   return (
     <div className="ed-404 bento-card">
@@ -39,6 +55,7 @@ export default function App() {
   useSmoothScroll();
   const { pathname, hash } = useLocation();
   const isLanding = pathname === "/";
+  const installerUrl = useInstallerUrl();
 
   useEffect(() => {
     if (!hash) {
@@ -76,7 +93,7 @@ export default function App() {
                 </svg>
                 <span>GitHub</span>
               </a>
-              <a className="ed-nav-cta" href={RELEASES_URL}>
+              <a className="ed-nav-cta" href={installerUrl}>
                 Download
               </a>
             </div>

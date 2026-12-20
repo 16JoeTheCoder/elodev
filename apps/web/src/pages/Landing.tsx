@@ -48,7 +48,7 @@ function useApi<T>(path: string): Loadable<T> {
   return state;
 }
 
-function detectDefaultOs(): TargetOs {
+export function detectDefaultOs(): TargetOs {
   if (typeof navigator === "undefined") return "windows";
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
   const platform = (nav.userAgentData?.platform || nav.platform || "").toLowerCase();
@@ -378,7 +378,7 @@ export default function Landing() {
               whileTap={{ scale: 0.985 }}
               transition={CTA_SPRING}
             >
-              All releases &amp; checksums
+              File not downloading? Download manually on GitHub
             </motion.a>
           </div>
 
