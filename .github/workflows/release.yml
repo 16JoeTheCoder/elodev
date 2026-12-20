@@ -71,6 +71,15 @@ jobs:
           node apps/desktop/src-tauri/scripts/fetch_libsodium.mjs
           node apps/desktop/src-tauri/scripts/fetch_python.mjs
           node apps/desktop/src-tauri/scripts/stage_root_pack.mjs
+      - name: Completion worker smoke (shows the stderr the app discards)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/desktop/src-tauri
+          sed -n '/^pub const WORKER_SOURCE/,/^"##;/p' src/python_worker.rs | sed '1s/.*r##"//; $d' > "$RUNNER_TEMP/worker.py"
+          py=resources/python/bin/python3
+          [ -f resources/python/python.exe ] && py=resources/python/python.exe
+          "$py" -I -u -B -X utf8 "$RUNNER_TEMP/worker.py" jedi </dev/null
       - name: Rust tests (root pack deserialization, Elo engine)
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
       - uses: tauri-apps/tauri-action@v1
