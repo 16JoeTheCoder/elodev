@@ -61,7 +61,7 @@ async function fetchDownloadInfo(env: Env): Promise<DownloadInfo> {
       headers: { "user-agent": "elodev-worker", accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return fallback;
+    if (!res.ok) return downloadsFromSums(repo, fallback);
     const rel = (await res.json()) as { tag_name?: string; html_url?: string; assets?: GhAsset[] };
     const assets = Array.isArray(rel.assets) ? rel.assets : [];
     const exe = assets.find((a) => /-setup\.exe$/i.test(a.name)) ?? assets.find((a) => /\.exe$/i.test(a.name));
@@ -84,6 +84,30 @@ async function fetchDownloadInfo(env: Env): Promise<DownloadInfo> {
       exe: exe ? { url: exe.browser_download_url, sha256: sums.get(exe.name) ?? null } : null,
       deb: deb ? { url: deb.browser_download_url, sha256: sums.get(deb.name) ?? null } : null,
       releaseUrl: typeof rel.html_url === "string" ? rel.html_url : fallback.releaseUrl,
+    };
+  } catch {
+    return downloadsFromSums(repo, fallback);
+  }
+}
+
+/** The API is rate-limited per IP and Workers share IPs; the release's own SHA256SUMS.txt is not. */
+async function downloadsFromSums(repo: string, fallback: DownloadInfo): Promise<DownloadInfo> {
+  const base = `https://github.com/${repo}/releases/latest/download/`;
+  try {
+    const res = await fetch(`${base}SHA256SUMS.txt`, {
+      headers: { "user-agent": "elodev-worker" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return fallback;
+    const sums = [...parseSums(await res.text())];
+    const exe = sums.find(([name]) => /-setup\.exe$/i.test(name));
+    const deb = sums.find(([name]) => /\.deb$/i.test(name));
+    const asset = (e: [string, string] | undefined) => (e ? { url: base + encodeURIComponent(e[0]), sha256: e[1] } : null);
+    return {
+      ...fallback,
+      version: /_(\d+(?:\.\d+)+)_/.exec((exe ?? deb)?.[0] ?? "")?.[1] ?? null,
+      exe: asset(exe),
+      deb: asset(deb),
     };
   } catch {
     return fallback;
