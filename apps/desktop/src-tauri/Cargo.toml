@@ -1,6 +1,6 @@
 [package]
 name = "elodev-desktop"
-version = "1.0.0"
+version = "0.41.0"
 description = "Elodev - offline-first Python practice with a chess-style rating"
 authors = ["Josef Yang"]
 license = "UNLICENSED"
