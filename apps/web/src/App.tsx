@@ -22,9 +22,9 @@ const LINKS: ReadonlyArray<readonly [string, string, boolean?]> = [
   ["/docs", "Docs"],
 ];
 
-/** Direct installer link for this OS; the releases page until the API answers. */
-function useInstallerUrl(): string {
-  const [url, setUrl] = useState(RELEASES_URL);
+/** Direct installer link for this OS; undefined until the API answers, so the click stays on the site. */
+function useInstallerUrl(): string | undefined {
+  const [url, setUrl] = useState<string>();
   useEffect(() => {
     fetch(API.downloads)
       .then((r) => (r.ok ? (r.json() as Promise<DownloadInfo>) : null))
@@ -35,6 +35,28 @@ function useInstallerUrl(): string {
       .catch(() => {});
   }, []);
   return url;
+}
+
+/** Appears only after a Download press. */
+function DownloadToast({ state, onClose }: { state: string; onClose: () => void }) {
+  return (
+    <div
+      role="status"
+      className="bento-card"
+      style={{ position: "fixed", right: 16, bottom: 16, zIndex: 60, maxWidth: 320, display: "grid", gap: 6 }}
+    >
+      <b>{state === "ready" ? "Your download is starting" : "The installer isn’t available yet"}</b>
+      <span className="text-muted">
+        {state === "ready" ? "File not downloading? " : "Check back shortly, or "}
+        <a className="text-cyan" href={RELEASES_URL} target="_blank" rel="noreferrer">
+          Download manually on GitHub
+        </a>
+      </span>
+      <button type="button" className="lp-trust-toggle" onClick={onClose}>
+        Dismiss
+      </button>
+    </div>
+  );
 }
 
 function NotFound() {
@@ -56,6 +78,7 @@ export default function App() {
   const { pathname, hash } = useLocation();
   const isLanding = pathname === "/";
   const installerUrl = useInstallerUrl();
+  const [download, setDownload] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hash) {
@@ -65,6 +88,10 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <div style={{ display: "contents" }} onClickCapture={(e) => {
+        const hit = (e.target as Element).closest("[data-dl]");
+        if (hit) setDownload(hit.getAttribute("data-dl"));
+      }}>
       <div className="ed-shell">
         <div className="ed-scroll-progress" aria-hidden="true" />
         <div className="ed-microgrid" aria-hidden="true" />
@@ -93,7 +120,7 @@ export default function App() {
                 </svg>
                 <span>GitHub</span>
               </a>
-              <a className="ed-nav-cta" href={installerUrl}>
+              <a className="ed-nav-cta" href={installerUrl} data-dl={installerUrl ? "ready" : "missing"} tabIndex={0}>
                 Download
               </a>
             </div>
@@ -128,6 +155,8 @@ export default function App() {
             Docs
           </Link>
         </footer>
+      </div>
+      {download && <DownloadToast state={download} onClose={() => setDownload(null)} />}
       </div>
     </MotionConfig>
   );

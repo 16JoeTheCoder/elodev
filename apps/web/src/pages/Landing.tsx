@@ -280,7 +280,7 @@ export default function Landing() {
 
   const releaseUrl = dl?.releaseUrl ?? RELEASES_URL;
   const activeDownloadUrl =
-    selectedOs === "linux" ? (dl?.deb?.url ?? releaseUrl) : (dl?.exe?.url ?? releaseUrl);
+    selectedOs === "linux" ? dl?.deb?.url : dl?.exe?.url;
   const activeDownloadLabel =
     selectedOs === "linux" ? "Download for Linux (.deb)" : "Download for Windows (.exe)";
   const activeSha = selectedOs === "linux" ? dl?.deb?.sha256 : dl?.exe?.sha256;
@@ -362,6 +362,8 @@ export default function Landing() {
             <motion.a
               className="lp-btn primary"
               href={activeDownloadUrl}
+              data-dl={activeDownloadUrl ? "ready" : "missing"}
+              tabIndex={0}
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.985 }}
               transition={CTA_SPRING}
@@ -370,15 +372,6 @@ export default function Landing() {
               <span className="mono" aria-hidden="true">
                 →
               </span>
-            </motion.a>
-            <motion.a
-              className="lp-btn"
-              href={releaseUrl}
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.985 }}
-              transition={CTA_SPRING}
-            >
-              File not downloading? Download manually on GitHub
             </motion.a>
           </div>
 
@@ -421,7 +414,7 @@ export default function Landing() {
                     ) : (
                       <code>
                         Signed release checksums published on{" "}
-                        <a className="text-cyan" href={releaseUrl}>
+                        <a className="text-cyan" href={releaseUrl} target="_blank" rel="noreferrer">
                           16JoeTheCoder/elodev Releases
                         </a>
                         .
