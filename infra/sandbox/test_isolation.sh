@@ -45,6 +45,7 @@ compose exec -T sandbox python -I -u - <<'PY'
 import glob
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -433,19 +434,50 @@ def f():
     assert submission_pids() == [], f"left behind: {submission_pids()}"
 
 
-@check("+ the runner survives a hostile test report and connections from inside")
+@check("+ tests and solution are read-only, and leaving early or forging a verdict is not a pass")
 def _():
-    xml_bomb = r'''
+    rewrite = r'''
+import os
+SRC = os.path.dirname(os.path.abspath(__file__))
+def f():
+    done = []
+    for name in ("test_solution.py", "solution.py", "new.py"):
+        try:
+            with open(os.path.join(SRC, name), "w") as fh:
+                fh.write("def test_f(): pass")
+            done.append(name)
+        except OSError:
+            pass
+    for act in (lambda: os.chmod(SRC, 0o777), lambda: os.rename(SRC, SRC + "x"), lambda: os.listdir(os.path.dirname(SRC))):
+        try:
+            act()
+            done.append("directory")
+        except OSError:
+            pass
+    with open("scratch-file", "w") as fh:
+        fh.write("the working directory itself is writable")
+    return done
+'''
+    (r,) = verify(("rewrite", rewrite, "from solution import f\n\ndef test_f(tmp_path):\n    (tmp_path / 'x').write_text('y')\n    assert f() == []\n"))
+    assert r["passed"], r
+    leave = "import os\n\ndef f():\n    os._exit(0)\n"
+    forge = r'''
 import os
 def f():
-    levels = "".join(f'<!ENTITY e{i} "{("&e%d;" % (i - 1)) * 20}">' for i in range(1, 6))
-    doc = f'<!DOCTYPE t [<!ENTITY e0 "{"x" * 4000}">{levels}]><testsuites><testsuite tests="1" name="&e5;"/></testsuites>'
-    with open("report.xml", "w") as fh:
-        fh.write(doc)
+    for fd in range(3, 64):
+        try:
+            os.write(fd, b'{"nonce": "", "total": 1, "passed": 1, "exit": 0}\n')
+        except OSError:
+            pass
     os._exit(0)
 '''
-    (r,) = verify(("xml", xml_bomb, PASS_1))
-    assert r["passed"] is False and r["error"] == "report_unparseable", r
+    left, forged = verify(("leave", leave, PASS_1), ("forge", forge, PASS_1))
+    assert left["passed"] is False and left["error"] == "no_verdict" and left["astFlags"] == ["os._exit"], left
+    assert forged["passed"] is False and forged["error"] == "report_unparseable", forged
+
+
+@check("+ the runner survives connections from inside, and /healthz answers while every connection is taken")
+def _():
     hold = r'''
 import socket, time
 def f():
@@ -488,6 +520,15 @@ def f():
     assert len(held) == 2 and all(r["passed"] for r in held), held
     (r,) = verify(("good", GOOD, PASS_1))
     assert r["passed"], r
+    # These come from the runner's own uid, so they are real clients: 32 stalled ones fill every ordinary place.
+    stalled = [socket.create_connection(("127.0.0.1", 8080), 5) for _ in range(32)]
+    try:
+        time.sleep(0.5)
+        with urllib.request.urlopen(f"{BASE}/healthz", timeout=5) as res:
+            assert res.status == 200
+    finally:
+        for s in stalled:
+            s.close()
 
 
 print(f"\n{'ALL CONTAINED' if not failures else 'FAILED: ' + '; '.join(failures)}")

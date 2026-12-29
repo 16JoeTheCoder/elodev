@@ -8,17 +8,23 @@ import {
   type ClaimSyncResponse,
   type ProblemMode,
 } from "@elodev/contracts";
-import { apiError, json, type RouteHandler } from "../env";
+import { apiError, json, type Env, type RouteHandler } from "../env";
 import { verifyBatch } from "../verifier_client";
 import { sha256Hex } from "../auth/crypto";
-import { requireUserSession } from "../auth/session";
-import { readJson } from "./auth";
+import { hitRateLimit, rateLimited } from "../auth/rate_limit";
+import { requireUserSession, type UserSession } from "../auth/session";
+import { readJsonStrict } from "./auth";
+import { badgeCacheKeys } from "./badges";
 import { buildPublicProfile, recomputeUser } from "./profile";
 
 const LOCAL_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const PROBLEM_ID_RE = /^elo_[0-9]{3}$/;
 const SKILL_ID_RE = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
 const MAX_CODE_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const CLAIMS_PER_MINUTE = 6;
+/** Client clocks are not trusted further back than this, so a claim cannot invent an old streak. */
+const MAX_BACKDATE_MS = 24 * 60 * 60 * 1000;
 
 function itemIssue(it: Partial<ClaimSolveItem>): string | null {
   if (typeof it.problemId !== "string" || !PROBLEM_ID_RE.test(it.problemId)) return "invalid_problem_id";
@@ -31,19 +37,30 @@ function itemIssue(it: Partial<ClaimSolveItem>): string | null {
   if (it.skipAttempt && !it.skillId) return "invalid_skill_id";
   if (typeof it.elapsedMs !== "number" || !Number.isFinite(it.elapsedMs) || it.elapsedMs < 0) return "invalid_elapsed_ms";
   if (typeof it.solvedAt !== "string" || !Number.isFinite(Date.parse(it.solvedAt))) return "invalid_solved_at";
+  if (it.assisted !== undefined && typeof it.assisted !== "boolean") return "invalid_assisted";
   return null;
 }
 
-export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
+export const handleSyncClaim: RouteHandler = async (req, env, ctx, url) => {
   if (url.pathname !== "/api/sync/claim") return null;
   if (req.method !== "POST") return apiError(405, "method_not_allowed");
 
   const session = await requireUserSession(req, env);
   if (!session) return apiError(401, "unauthorized");
+  const res = await claim(req, env, ctx, url, session);
+  // Refusals carry it too: the token this browser sent no longer works.
+  if (session.renewedCookie) res.headers.append("set-cookie", session.renewedCookie);
+  return res;
+};
 
-  const body = await readJson<Partial<ClaimSyncRequest>>(req, 16 * 1024 * 1024);
-  if (!body) return apiError(400, "invalid_json");
-  const { deviceId, placementElo, items } = body;
+async function claim(req: Request, env: Env, ctx: ExecutionContext, url: URL, session: UserSession): Promise<Response> {
+  const retryAfter = await hitRateLimit(env, `sync:${session.userId}`, CLAIMS_PER_MINUTE, 60_000);
+  if (retryAfter !== null) return rateLimited(retryAfter);
+
+  const body = await readJsonStrict<Partial<ClaimSyncRequest> | null>(req, MAX_BODY_BYTES);
+  if (!body.ok) return body.reason === "too_large" ? apiError(413, "too_large", `max ${MAX_BODY_BYTES} bytes`) : apiError(400, "invalid_json");
+  if (typeof body.value !== "object" || body.value === null) return apiError(400, "invalid_json");
+  const { deviceId, placementElo, items } = body.value;
   if (typeof deviceId !== "string" || deviceId.length < 1 || deviceId.length > 128) return apiError(400, "invalid_request", "deviceId");
   if (
     placementElo !== null &&
@@ -141,8 +158,8 @@ export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
         env.DB.prepare(
           `INSERT OR IGNORE INTO verified_solves
              (id, user_id, local_id, device_id, problem_id, problem_elo, mode, pack_version, grade, skip_attempt,
-              skill_id, elapsed_ms, code_sha256, solved_at, verified_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
+              skill_id, elapsed_ms, code_sha256, solved_at, verified_at, assisted)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
         ).bind(
           crypto.randomUUID(),
           user.id,
@@ -157,8 +174,9 @@ export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
           item.skipAttempt ? item.skillId : null,
           Math.floor(item.elapsedMs),
           await sha256Hex(item.code),
-          Math.min(Date.parse(item.solvedAt), now),
+          Math.max(now - MAX_BACKDATE_MS, Math.min(Date.parse(item.solvedAt), now)),
           now,
+          item.assisted ? 1 : 0,
         ),
       );
       accepted.push(item.localId);
@@ -172,11 +190,11 @@ export const handleSyncClaim: RouteHandler = async (req, env, _ctx, url) => {
       .run();
   }
   await recomputeUser(env, user.id);
+  // Best effort, and only in this data centre; elsewhere the badge refreshes within its max-age.
+  ctx.waitUntil(Promise.allSettled(badgeCacheKeys(url.origin, user.handle).map((key) => caches.default.delete(key))));
   const profile = await buildPublicProfile(env, user.handle);
   if (!profile) return apiError(500, "profile_unavailable");
 
   const out: ClaimSyncResponse = { accepted, rejected, profile };
-  const headers = new Headers({ "cache-control": "no-store" });
-  if (session.renewedCookie) headers.append("set-cookie", session.renewedCookie);
-  return json(out, { headers });
-};
+  return json(out, { headers: { "cache-control": "no-store" } });
+}

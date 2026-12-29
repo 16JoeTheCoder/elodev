@@ -17,7 +17,7 @@
   "tests_py": "import pytest\nfrom solution import build_tag_cooccurrence\n\n\ndef test_cooccurrence_basic_and_dedup():\n    articles = [\n        [\"Python\", \" data \", \"python\", \"news\"],\n        [\"DATA\", \"ml\", \"python\"],\n        [\"ml\", \"ai\"],\n    ]\n    res = build_tag_cooccurrence(articles, stop_tags={\"NEWS\"}, top_k=2)\n    assert res[\"tag_totals\"] == {\"python\": 2, \"data\": 2, \"ml\": 2, \"ai\": 1}\n    assert res[\"matrix\"][\"python\"][\"data\"] == 2\n    assert res[\"matrix\"][\"data\"][\"python\"] == 2\n    assert \"news\" not in res[\"matrix\"]\n    assert res[\"top_pairs\"] == [(\"data\", \"python\", 2), (\"ai\", \"ml\", 1)]\n\n\ndef test_single_tag_article_present_in_matrix():\n    res = build_tag_cooccurrence([[\"solo\"]])\n    assert res[\"tag_totals\"] == {\"solo\": 1}\n    assert res[\"matrix\"] == {\"solo\": {}}\n    assert res[\"top_pairs\"] == []\n\n\ndef test_top_k_zero_and_invalid():\n    res = build_tag_cooccurrence([[\"a\", \"b\"]], top_k=0)\n    assert res[\"top_pairs\"] == []\n    with pytest.raises(ValueError):\n        build_tag_cooccurrence([], top_k=-1)\n    with pytest.raises(ValueError):\n        build_tag_cooccurrence([], top_k=True)\n",
   "hints": [
     "Deduplicate and sort each article's normalized tags into a list first\u2014then iterating `i < j` guarantees `a < b` automatically.",
-    "Remember to initialize `matrix.setdefault(tag, {})` so single-tag articles still appear in `matrix` with an empty dict.",
+    "An article with only one tag produces no pairs, but that tag should still show up in the matrix.",
     "Sort `pair_counts.items()` with key `lambda kv: (-kv[1], kv[0][0], kv[0][1])` for deterministic tie-breaking."
   ]
 }

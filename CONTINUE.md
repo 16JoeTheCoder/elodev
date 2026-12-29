@@ -13,25 +13,25 @@ Contract lookups, grep rather than read whole: `packages/contracts/src/types.ts`
 |---|---|
 | Contracts, web (7 pages), Worker, MCP | Done. Sign-in is direct Google + GitHub OAuth in the Worker since 2026-12-19 |
 | Sandbox | Docker Compose + `cloudflared`, sized for Tencent Lighthouse Jakarta (2 vCPU / 2 GB, amd64). Payload suite passed under the compose capabilities in Linux namespaces; not yet run in Docker |
-| Desktop UI (React) | Verified in the real Tauri window: placement, run, Alt+1/2, autocomplete, timeout, skill-skip, profile |
-| Rust backend (10 modules) | `cargo test` 44/44 on 2026-12-18. `sync_client.rs` and `contracts.rs` changed on 2026-12-19 and have not been compiled since |
-| Harsh review | `VERDICT: APPROVED` on 2026-12-18, third pass; every HIGH and MEDIUM patched |
-| Installer | Built and signed 2026-12-18: `apps/desktop/src-tauri/target/release/bundle/nsis/Elodev_1.0.0_x64-setup.exe` |
-| Git | Initial commit on `main`. Nothing deployed |
+| Desktop UI (React) | Cut down to prompt, editor and one Run/Next button for 0.42.0; checked in a real debug build on 2026-12-29 |
+| Version | 0.42.0 built and tested on branch `v0.42.0-super-pass`, uncommitted; problem pack 1.0.1. Results dated before 2026-12-29 predate it |
+| Rust backend | 0.42.0 done; `cargo test` 61/61 on 2026-12-29 |
+| Harsh review | `VERDICT: APPROVED` on 2026-12-18, third pass, before 0.42.0 |
+| Installer | No 0.42.0 build recorded |
+| Git | Tags `v0.4` and `v0.41` exist; `v0.42.0` is not tagged |
 
 ## Remaining steps, in order
-1. ~~Rust tests~~ done 2026-12-18. To rerun: `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml 2>&1 | grep -E "^(error|warning)|panicked|-->|test result|FAILED|left:|right:"`. Fix only what it names in `apps/desktop/src-tauri/src/`. First build takes several minutes: run it in the background.
-2. ~~Full smoke~~ 25/25 on 2026-12-18. To rerun: `node tests/smoke_verify.mjs` (includes cargo test; expects passing tests in elo_engine, python_worker, pack_loader, db, sync_client). Must be 0 failed.
-3. ~~Run the desktop app~~ done; layout fixes after that were type-checked. To rerun: `cd apps/desktop && pnpm tauri dev`. Check: placement bar, run with Ctrl+Enter, Alt+1 / Alt+2 loads next problem, skill tree launch strip, profile drawer, autocomplete. Fix what breaks (`apps/desktop/src/App.tsx`, `src/features/*`).
-4. ~~Installer~~ done. To rebuild: `cd apps/desktop && pnpm tauri build --bundles nsis`. Needs env `TAURI_SIGNING_PRIVATE_KEY` = contents of `C:\Users\Hype G12\.tauri\elodev.key` and an empty `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Never print or commit that key.
-5. ~~Harsh reviewer~~ approved.
-6. ~~Patch~~ done.
-7. ~~`HANDOFF.md`~~ written; keep it under 2 KB if facts change.
-8. **Open.** Ask Josef before committing, pushing, deploying or creating cloud resources.
+1. Rust tests: `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml 2>&1 | grep -E "^(error|warning)|panicked|-->|test result|FAILED|left:|right:"`. First build takes several minutes: run it in the background.
+2. Type-check and build: `pnpm -r exec tsc --noEmit`, `pnpm --filter @elodev/web build`, `pnpm --filter @elodev/desktop build`.
+3. Smoke: `node tests/smoke_verify.mjs` (includes cargo test). Must be 0 failed.
+4. Run the desktop app: `cd apps/desktop && pnpm tauri dev`. Check: placement row, Ctrl+Enter runs and then moves on after a solve, the ⋯ menu, skill tree, profile drawer, autocomplete.
+5. Installer: `cd apps/desktop && pnpm tauri build --bundles nsis`. Needs env `TAURI_SIGNING_PRIVATE_KEY` (the updater private key; on the original build machine: `C:\Users\Hype G12\.tauri\elodev.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Never print or commit that key.
+6. Deploy and tag `v0.42.0` as in `HANDOFF.md`; keep that file short.
+7. **Open.** Ask Josef before committing, pushing, deploying or creating cloud resources.
 
 ## Machine facts
-- Windows 11. VS Build Tools + SDK 22621 installed 2026-12-18. `rustup override` sets MSVC for this repo; the GNU toolchain cannot link here.
-- `node apps/desktop/src-tauri/scripts/fetch_libsodium.mjs` must have run before cargo on Windows (done; writes git-ignored `.cargo/config.toml`). `resources/python` and `resources/elodev-core.zip` are already staged.
+- Windows 11. VS Build Tools + SDK 22621 installed 2026-12-18. The library is `rlib` only: as a `cdylib` it has too many exports for the GNU linker.
+- `resources/python` is staged. `resources/elodev-core.zip` is staged for pack 1.0.1 (`apps/desktop/src-tauri/scripts/stage_root_pack.mjs`).
 - `pnpm` 9.15.9 is global. Never run `taskkill /IM python.exe`: it kills Josef's own jobs.
 
 ## Decisions already made (do not redo)
@@ -49,4 +49,5 @@ Contract lookups, grep rather than read whole: `packages/contracts/src/types.ts`
 - Public handles are derived from the GitHub login or Google name; there is no handle picker.
 - The PIN attempt counter is shared by all MCP callers, not per IP.
 - Activating a release restores `problems_live` and `skills_tree` from its zip, dropping unpublished skill edits.
+- Minimal screen, at Josef's request: no status bar, minimap or shortcut badges. Extra controls go in the ⋯ menu; hints and Skip appear when asked for or after three failed runs.
 - The editor stays mounted behind the skill tree, so switching views keeps the code.

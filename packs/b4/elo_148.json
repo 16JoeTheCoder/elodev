@@ -17,6 +17,6 @@
   "hints": [
     "Store cached values inside `instance.__dict__` (keyed by a private storage name) rather than on `self._cache`.",
     "Check membership (`self._storage_name not in instance.__dict__`) instead of truthiness (`if not val:`) so `0`, `False`, `''`, and `None` stay cached.",
-    "Use `instance.__dict__.pop(self._storage_name, None)` in `__delete__` so resetting an uncached property does not raise."
+    "Resetting a property that was never computed should be a harmless no-op, not an error."
   ]
 }

@@ -1,0 +1,144 @@
+/* SkillTreeCanvas */
+.sk-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 240px;
+  background: var(--void);
+  overflow: hidden;
+  isolation: isolate;
+}
+.sk-canvas .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--hairline-strong);
+  background: transparent;
+  font-family: var(--font-sans);
+}
+.sk-canvas .react-flow__node-skill { background: transparent; border: none; padding: 0; }
+.sk-canvas .react-flow__edge-path { transition: stroke var(--dur-med) var(--ease-out); }
+.sk-canvas .react-flow__node-toolbar { z-index: 10; }
+.sk-canvas .react-flow__attribution { background: transparent; opacity: 0.5; }
+.sk-canvas .react-flow__attribution a { color: var(--text-dim); }
+.sk-canvas__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  font-size: 13px;
+  pointer-events: none;
+}
+.sk-canvas__legend {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-3);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  pointer-events: none;
+}
+.sk-canvas__legend > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+.sk-canvas__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+/* SkillNode */
+.sk-node {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: default;
+  outline: none;
+  transition: box-shadow var(--dur-med) var(--ease-out), border-color var(--dur-med) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.sk-node--interactive { cursor: pointer; }
+.sk-node--interactive:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--cobalt) 45%, var(--hairline-strong)); }
+.sk-node:focus-visible { box-shadow: 0 0 0 2px var(--void), 0 0 0 4px var(--cobalt); }
+.sk-node--open { border-color: var(--cobalt); box-shadow: 0 0 0 1px var(--cobalt); }
+
+.sk-node--locked {
+  border-style: dashed;
+  border-color: var(--hairline-strong);
+  background: var(--void);
+  color: var(--text-dim);
+}
+.sk-node--locked .sk-node__label { color: var(--text-dim); }
+.sk-node--locked .sk-node__meta { color: var(--text-dim); opacity: 0.8; }
+
+.sk-node--unlocked {
+  border-color: color-mix(in srgb, var(--cobalt) 40%, var(--hairline));
+}
+
+.sk-node--practiced {
+  border-color: color-mix(in srgb, var(--violet) 55%, var(--hairline));
+}
+
+.sk-node--mastered {
+  border-color: var(--cobalt);
+}
+
+.sk-node__ring { flex: none; width: 36px; height: 36px; }
+.sk-node__ring circle { fill: none; }
+.sk-node__ring .sk-ring-track { stroke: var(--hairline-strong); }
+.sk-node--locked .sk-ring-track { stroke-dasharray: 2 3; }
+.sk-node--unlocked .sk-ring-value { stroke: var(--cobalt); }
+.sk-node--practiced .sk-ring-value { stroke: color-mix(in srgb, var(--violet) 75%, var(--text)); }
+.sk-node--mastered .sk-ring-value { stroke: var(--cobalt); }
+.sk-node__ring .sk-ring-glyph { fill: var(--text-dim); }
+.sk-node--mastered .sk-ring-glyph { fill: var(--cobalt); }
+.sk-node--practiced .sk-ring-glyph { fill: color-mix(in srgb, var(--violet) 70%, var(--text)); }
+.sk-node--unlocked .sk-ring-glyph { fill: var(--text-muted); }
+
+.sk-node__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sk-node__label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-node__meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+.sk-node--mastered .sk-node__meta { color: var(--cobalt); }
+
+.sk-canvas .react-flow__handle { opacity: 0; pointer-events: none; }
+
+.sk-launch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--elevated);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 10px 30px -10px var(--shadow-float);
+  white-space: nowrap;
+  font-family: var(--font-sans);
+}
+.sk-launch__btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.sk-launch__btn--grind { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+.sk-launch__btn--grind:hover { background: var(--btn-primary-hover); }
+.sk-launch__btn--skip { background: transparent; color: var(--text-muted); border-color: var(--hairline-strong); }
+.sk-launch__btn--skip:hover { color: var(--text); border-color: color-mix(in srgb, var(--violet) 60%, var(--hairline-strong)); background: var(--violet-glow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-node--interactive:hover { transform: none; }
+}

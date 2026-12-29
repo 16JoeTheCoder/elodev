@@ -34,13 +34,11 @@ function edgeStyle(state: SkillState): Edge["style"] {
       return {
         stroke: "var(--cobalt)",
         strokeWidth: 2,
-        filter: "drop-shadow(0 0 4px var(--cobalt)) drop-shadow(0 0 10px var(--cobalt-glow))",
       };
     case "practiced":
       return {
         stroke: "color-mix(in srgb, var(--violet) 80%, var(--text))",
         strokeWidth: 1.5,
-        filter: "drop-shadow(0 0 6px var(--violet-glow))",
       };
     default:
       return { stroke: "var(--hairline-strong)", strokeWidth: 1 };
@@ -134,19 +132,21 @@ export function layoutSkillTree(nodes: SkillNodeData[]): { nodes: Node[]; edges:
     for (const p of parents.get(n.id)!) {
       const source = byId.get(p)!;
       const lit = source.state === "mastered";
+      // An edge that jumps a row would cut through the nodes in between: step it around, behind them.
+      const skips = clampTier(n.tier) - clampTier(source.tier) >= 2;
       flowEdges.push({
         id: `${p}->${n.id}`,
         source: p,
         target: n.id,
-        type: "default",
+        type: skips ? "smoothstep" : "default",
         data: { sourceState: source.state },
         className: `sk-edge sk-edge--${source.state}`,
-        style: edgeStyle(source.state),
+        style: skips ? { ...edgeStyle(source.state), opacity: 0.72 } : edgeStyle(source.state),
         selectable: false,
         focusable: false,
         deletable: false,
         reconnectable: false,
-        zIndex: lit ? 2 : source.state === "practiced" ? 1 : 0,
+        zIndex: skips ? -1 : lit ? 2 : source.state === "practiced" ? 1 : 0,
       });
     }
   }

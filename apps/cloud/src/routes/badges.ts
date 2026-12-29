@@ -80,6 +80,14 @@ export function renderPillSvg(s: BadgeSubject): string {
 </svg>`;
 }
 
+const STYLES = ["card", "pill"] as const;
+
+function badgeCacheKey(origin: string, handle: string, style: (typeof STYLES)[number]): Request {
+  return new Request(`${origin}/badge/${encodeURIComponent(handle)}.svg?style=${style}`, { method: "GET" });
+}
+
+export const badgeCacheKeys = (origin: string, handle: string) => STYLES.map((style) => badgeCacheKey(origin, handle, style));
+
 export const handleBadges: RouteHandler = async (req, env, ctx, url) => {
   const m = /^\/badge\/([^/]+)\.svg$/.exec(url.pathname);
   if (!m) return null;
@@ -92,7 +100,7 @@ export const handleBadges: RouteHandler = async (req, env, ctx, url) => {
   } catch {
     handle = "";
   }
-  const cacheKey = new Request(`${url.origin}/badge/${encodeURIComponent(handle)}.svg?style=${style}`, { method: "GET" });
+  const cacheKey = badgeCacheKey(url.origin, handle, style);
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -119,7 +127,8 @@ export const handleBadges: RouteHandler = async (req, env, ctx, url) => {
     status: row ? 200 : 404,
     headers: {
       "content-type": "image/svg+xml; charset=utf-8",
-      "cache-control": CACHE_CONTROL,
+      // A 404 is not cached: the handle may be claimed a moment later.
+      "cache-control": row ? CACHE_CONTROL : "no-store",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
     },

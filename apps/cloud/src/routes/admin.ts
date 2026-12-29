@@ -12,11 +12,12 @@ import {
   type StagingItem,
   type StagingStatus,
 } from "@elodev/contracts";
-import type { AccessIdentity } from "../auth/cf_access";
+import { devBypass, type AccessIdentity } from "../auth/cf_access";
 import { apiError, json, type Env } from "../env";
 import { getPinStatus, PIN_RE, resetLockouts, setPin, setPinEnabled } from "../mcp/pin_guard";
 import { sha256Hex } from "../auth/crypto";
-import { readJson } from "./auth";
+import { acquireLease } from "../auth/rate_limit";
+import { readJsonStrict } from "./auth";
 import { getActiveRelease, listReleases, PACK_ID, SEMVER_RE, toPackRelease, type PackReleaseRow } from "./packs";
 import { loadSkillDefs } from "./profile";
 
@@ -30,6 +31,14 @@ export const ELO_BANDS: ReadonlyArray<{ key: string; dir: string; max: number }>
   { key: "2000-2500", dir: "b5", max: Number.POSITIVE_INFINITY },
 ];
 const MODES: ProblemMode[] = ["build", "debug", "extend"];
+
+export const RELEASE_NOTES_MAX_BYTES = 4000;
+const UNZIP_MAX_BYTES = 32 * 1024 * 1024;
+const UNZIP_MAX_ENTRIES = 2000;
+const PUBLISH_LEASE_MS = 5 * 60 * 1000;
+
+/** Size on the wire and on disk; string.length undercounts anything outside ASCII. */
+export const utf8Length = (s: string): number => new TextEncoder().encode(s).byteLength;
 
 export function bandFor(elo: number): { key: string; dir: string } {
   return ELO_BANDS.find((b) => elo <= b.max) ?? ELO_BANDS[ELO_BANDS.length - 1]!;
@@ -64,7 +73,7 @@ export function validateRawProblem(raw: unknown, skillIds: Set<string>): string[
   const p = (raw ?? {}) as Record<string, unknown>;
   const str = (k: string, min: number, max: number) => {
     const v = p[k];
-    if (typeof v !== "string" || v.length < min || v.length > max) issues.push(`${k}: string ${min}-${max} chars`);
+    if (typeof v !== "string" || v.length < min || utf8Length(v) > max) issues.push(`${k}: string ${min}-${max} bytes`);
   };
   if (typeof p.id !== "string" || !/^elo_[0-9]{3}$/.test(p.id)) issues.push("id: must match ^elo_[0-9]{3}$");
   if (typeof p.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug) || p.slug.length > 80)
@@ -272,27 +281,77 @@ export class AdminError extends Error {
   }
 }
 
-/** Builds + uploads a new pack, activates it, marks approved staging items published. */
-export async function publishVersion(
-  env: Env,
-  opts: { version: string; releaseNotes: string; publishedBy: string; publishRequestId?: string | null },
-): Promise<PackRelease> {
+interface PublishOptions {
+  version: string;
+  releaseNotes: string;
+  publishedBy: string;
+  publishRequestId?: string | null;
+}
+
+/** Builds + uploads a new pack, activates it, marks approved staging items published. One publish runs at a time. */
+export async function publishVersion(env: Env, opts: PublishOptions): Promise<PackRelease> {
+  const release = await acquireLease(env, "publish", PUBLISH_LEASE_MS);
+  if (!release) throw new AdminError(409, "publish_in_progress");
+  try {
+    return await publishLocked(env, opts);
+  } finally {
+    await release().catch(() => undefined); // it lapses by itself
+  }
+}
+
+async function publishLocked(env: Env, opts: PublishOptions): Promise<PackRelease> {
   const { version, releaseNotes, publishedBy } = opts;
   if (!SEMVER_RE.test(version)) throw new AdminError(400, "invalid_version", "version must be MAJOR.MINOR.PATCH");
-  if (releaseNotes.length > 4000) throw new AdminError(400, "release_notes_too_long");
+  if (utf8Length(releaseNotes) > RELEASE_NOTES_MAX_BYTES) throw new AdminError(400, "release_notes_too_long");
   const existing = await env.DB.prepare("SELECT 1 AS x FROM pack_releases WHERE version = ?1").bind(version).first();
   if (existing) throw new AdminError(409, "version_exists");
   const active = await getActiveRelease(env);
   if (active && semverCompare(version, active.version) <= 0)
     throw new AdminError(409, "version_not_newer", `active is ${active.version}`);
 
-  // Approved items stay in staging until now, so a later rejection never leaks into a pack.
-  const { results: approvedRows } = await env.DB.prepare(
-    "SELECT id, payload_json FROM staging_queue WHERE status = 'approved' ORDER BY reviewed_at, created_at",
-  ).all<{ id: string; payload_json: string }>();
-  const approvedIds = (approvedRows ?? []).map((r) => r.id);
+  // Claim the approved items, so none can be rejected while the pack that contains it is built and uploaded.
+  // The lease is ours, so a row still 'publishing' was left behind by a publish that died: take it too.
+  const { results: claimed } = await env.DB.prepare(
+    `UPDATE staging_queue SET status = 'publishing' WHERE status IN ('approved', 'publishing')
+     RETURNING id, payload_json, reviewed_at, created_at`,
+  ).all<ClaimedRow>();
+  const r2Key = `packs/${PACK_ID}-${version}.zip`;
+  let uploaded = false;
+  try {
+    return await buildAndActivate(env, opts, claimed ?? [], r2Key, () => (uploaded = true));
+  } catch (e) {
+    // D1 can report an error for a batch that did commit. Then the release is live and nothing may be undone.
+    const live = await env.DB.prepare("SELECT * FROM pack_releases WHERE version = ?1").bind(version).first<PackReleaseRow>();
+    if (live) return toPackRelease(live);
+    if (uploaded) await env.R2_PACKS_BUCKET.delete(r2Key).catch(() => console.error("orphaned pack left in R2", r2Key));
+    await env.DB.prepare(
+      "UPDATE staging_queue SET status = 'approved' WHERE status = 'publishing' AND id IN (SELECT value FROM json_each(?1))",
+    )
+      .bind(JSON.stringify((claimed ?? []).map((r) => r.id)))
+      .run();
+    throw e;
+  }
+}
+
+interface ClaimedRow {
+  id: string;
+  payload_json: string;
+  reviewed_at: number | null;
+  created_at: number;
+}
+
+async function buildAndActivate(
+  env: Env,
+  opts: PublishOptions,
+  claimed: ClaimedRow[],
+  r2Key: string,
+  onUpload: () => void,
+): Promise<PackRelease> {
+  const { version, releaseNotes, publishedBy } = opts;
+  // RETURNING has no order; the latest review of a problem must win.
+  const rows = [...claimed].sort((a, b) => (a.reviewed_at ?? 0) - (b.reviewed_at ?? 0) || a.created_at - b.created_at);
   const changes = new Map<string, RawProblemFile>();
-  for (const r of approvedRows ?? []) {
+  for (const r of rows) {
     const p = JSON.parse(r.payload_json) as RawProblemFile;
     changes.set(p.id, p);
   }
@@ -305,7 +364,7 @@ export async function publishVersion(
 
   const built = await buildPackZip(env, version, [...changes.values()]);
   if (built.problemCount === 0) throw new AdminError(409, "no_problems");
-  const r2Key = `packs/${PACK_ID}-${version}.zip`;
+  onUpload();
   await env.R2_PACKS_BUCKET.put(r2Key, built.zip, {
     httpMetadata: { contentType: "application/zip" },
     customMetadata: { sha256: built.sha256, version },
@@ -321,7 +380,7 @@ export async function publishVersion(
     ).bind(version, built.sha256, r2Key, built.zip.byteLength, built.problemCount, releaseNotes, now, publishedBy),
     env.DB.prepare(
       "UPDATE staging_queue SET status = 'published', published_version = ?1 WHERE id IN (SELECT value FROM json_each(?2))",
-    ).bind(version, JSON.stringify(approvedIds)),
+    ).bind(version, JSON.stringify(rows.map((r) => r.id))),
   ];
   for (const p of changes.values()) stmts.push(await upsertLiveProblem(env, p, version));
   if (opts.publishRequestId) {
@@ -355,7 +414,15 @@ async function restoreCatalog(env: Env, row: PackReleaseRow): Promise<D1Prepared
   if (!object) throw new AdminError(409, "pack_missing", `${row.r2_key} is not in storage`);
   const zip = new Uint8Array(await object.arrayBuffer());
   if ((await sha256Hex(zip)) !== row.sha256) throw new AdminError(409, "pack_corrupt", `${row.r2_key} does not match its hash`);
-  const files = unzipSync(zip);
+  let entries = 0;
+  let inflated = 0;
+  const files = unzipSync(zip, {
+    filter: (f) => {
+      inflated += f.originalSize;
+      if (++entries > UNZIP_MAX_ENTRIES || inflated > UNZIP_MAX_BYTES) throw new AdminError(409, "pack_too_large", row.r2_key);
+      return true;
+    },
+  });
   const read = <T>(path: string): T => {
     const bytes = files[path];
     if (!bytes) throw new AdminError(409, "pack_corrupt", `${path} is missing from ${row.r2_key}`);
@@ -405,11 +472,13 @@ export async function rollbackRelease(env: Env, version?: string | null): Promis
   const active = await getActiveRelease(env);
   const prev = active
     ? await env.DB.prepare(
-        "SELECT * FROM pack_releases WHERE version != ?1 AND published_at <= ?2 ORDER BY published_at DESC LIMIT 1",
+        // Strictly before the active one in (published_at, version) order, so equal timestamps cannot ping-pong.
+        `SELECT * FROM pack_releases WHERE published_at < ?2 OR (published_at = ?2 AND version < ?1)
+          ORDER BY published_at DESC, version DESC LIMIT 1`,
       )
         .bind(active.version, active.published_at)
         .first<PackReleaseRow>()
-    : await env.DB.prepare("SELECT * FROM pack_releases ORDER BY published_at DESC LIMIT 1").first<PackReleaseRow>();
+    : await env.DB.prepare("SELECT * FROM pack_releases ORDER BY published_at DESC, version DESC LIMIT 1").first<PackReleaseRow>();
   if (!prev) throw new AdminError(409, "no_previous_release");
   return activateRelease(env, prev.version);
 }
@@ -502,11 +571,12 @@ async function approveStaging(env: Env, id: string, reviewer: string, override: 
   const issues = validateRawProblem(payload, new Set(defs.map((d) => d.id)));
   if (issues.length > 0) throw new AdminError(422, "payload_invalid", issues.join("; "));
   const now = Date.now();
-  await env.DB.prepare(
+  const res = await env.DB.prepare(
     "UPDATE staging_queue SET status = 'approved', reviewed_at = ?1, reviewed_by = ?2 WHERE id = ?3 AND status = 'pending_review'",
   )
     .bind(now, reviewer, id)
     .run();
+  if ((res.meta.changes ?? 0) !== 1) throw new AdminError(409, "not_pending", "status changed concurrently");
   return toStagingItem({ ...row, status: "approved", reviewed_at: now });
 }
 
@@ -531,7 +601,7 @@ async function buildQueue(env: Env): Promise<AdminQueueResponse> {
     env.DB.prepare(
       `SELECT id, problem_id, payload_json, verify_passed, verify_report_json, status, submitted_by, created_at, reviewed_at
          FROM staging_queue
-        ORDER BY CASE status WHEN 'pending_review' THEN 0 WHEN 'approved' THEN 1 WHEN 'rejected' THEN 2 ELSE 3 END, created_at DESC
+        ORDER BY CASE status WHEN 'pending_review' THEN 0 WHEN 'publishing' THEN 1 WHEN 'approved' THEN 1 WHEN 'rejected' THEN 2 ELSE 3 END, created_at DESC
         LIMIT 200`,
     ).all<StagingRow>(),
     env.DB.prepare(
@@ -559,9 +629,20 @@ async function buildQueue(env: Env): Promise<AdminQueueResponse> {
 
 function sameOriginOk(req: Request, env: Env): boolean {
   const origin = req.headers.get("origin");
-  if (!origin) return true;
+  if (origin === null) return false; // browsers send it on every POST
   if (origin === env.PUBLIC_ORIGIN || origin === new URL(req.url).origin) return true;
-  return env.DEV_BYPASS_ACCESS === "true" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  return devBypass(env) && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+/** Parsed object body. An empty body is {} (some actions need none); a broken one is refused, never read as "no options". */
+async function readBody(req: Request, maxBytes: number): Promise<Record<string, unknown>> {
+  const body = await readJsonStrict<unknown>(req, maxBytes);
+  if (!body.ok) {
+    if (body.reason === "empty") return {};
+    throw body.reason === "too_large" ? new AdminError(413, "too_large") : new AdminError(400, "invalid_json");
+  }
+  if (typeof body.value !== "object" || body.value === null || Array.isArray(body.value)) throw new AdminError(400, "invalid_json");
+  return body.value as Record<string, unknown>;
 }
 
 export async function handleAdmin(
@@ -586,8 +667,8 @@ export async function handleAdmin(
 
     const action = /^\/api\/admin\/queue\/([^/]+)\/(approve|reject)$/.exec(path);
     if (action) {
-      const id = decodeURIComponent(action[1]!);
-      const body = (await readJson<{ reason?: unknown; override?: unknown }>(req, 8192)) ?? {};
+      const id = action[1]!; // a UUID, never percent-encoded
+      const body = await readBody(req, 8192);
       if (action[2] === "approve") return json(await approveStaging(env, id, reviewer, body.override === true), noStore);
       const reason = typeof body.reason === "string" ? body.reason.trim() : "";
       if (!reason || reason.length > 500) return apiError(400, "invalid_reason", "reason: 1-500 chars");
@@ -596,8 +677,8 @@ export async function handleAdmin(
 
     switch (path) {
       case "/api/admin/publish": {
-        const body = await readJson<{ version?: unknown; releaseNotes?: unknown; publishRequestId?: unknown }>(req, 16_384);
-        if (!body || typeof body.version !== "string") return apiError(400, "invalid_request", "version required");
+        const body = await readBody(req, 16_384);
+        if (typeof body.version !== "string") return apiError(400, "invalid_request", "version required");
         const release = await publishVersion(env, {
           version: body.version.trim(),
           releaseNotes: typeof body.releaseNotes === "string" ? body.releaseNotes.trim() : "",
@@ -607,13 +688,13 @@ export async function handleAdmin(
         return json(release, noStore);
       }
       case "/api/admin/rollback": {
-        const body = (await readJson<{ version?: unknown }>(req, 4096)) ?? {};
+        const body = await readBody(req, 4096);
         const version = typeof body.version === "string" && body.version.trim() ? body.version.trim() : null;
         return json(await rollbackRelease(env, version), noStore);
       }
       case "/api/admin/pin/set": {
-        const body = await readJson<{ pin?: unknown }>(req, 1024);
-        const pin = typeof body?.pin === "string" ? body.pin : "";
+        const body = await readBody(req, 1024);
+        const pin = typeof body.pin === "string" ? body.pin : "";
         if (!PIN_RE.test(pin)) return apiError(400, "invalid_pin_format", "PIN must be 6-8 digits");
         return json(await setPin(env, pin), noStore);
       }
@@ -629,6 +710,8 @@ export async function handleAdmin(
     }
   } catch (e) {
     if (e instanceof AdminError) return apiError(e.status, e.code, e.message !== e.code ? e.message : undefined);
-    return apiError(500, "admin_error", e instanceof Error ? e.message.slice(0, 300) : undefined);
+    if (e instanceof Error && e.message === "pin_not_configured") return apiError(409, "pin_not_configured");
+    console.error("admin_error", path, e instanceof Error ? e.message : "unknown");
+    return apiError(500, "admin_error");
   }
 }

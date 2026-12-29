@@ -1,51 +1,46 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check as checkUpdate } from "@tauri-apps/plugin-updater";
 import { SkillTreeCanvas } from "@elodev/ui";
 import {
+  DEFAULT_PREFERENCES,
   IPC_EVENTS,
   type AppUpdateInfo,
+  type ClaimProgressEvent,
   type NextProblem,
   type PackSyncStatus,
   type SkillLaunchAction,
   type SkillNodeData,
+  type UserPreferences,
   type UserRatingState,
 } from "@elodev/contracts";
 import { invoke } from "./ipc";
 import CodeWorkspace from "./features/editor/CodeWorkspace";
 import PlacementBar from "./features/onboarding/PlacementBar";
-import ProfileDrawer, { EloHeader } from "./features/profile/ProfileDrawer";
+import HomeScreen from "./features/home/HomeScreen";
+import ProfileDrawer, { EloHeader, type ClaimState } from "./features/profile/ProfileDrawer";
 
-type View = "code" | "tree";
+type View = "home" | "code" | "tree";
+type Strip = { text: string; brief?: boolean; action?: { label: string; run: () => void } };
 
-const CSS = `
-.app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; background: var(--void); }
-.app-top { display: flex; align-items: center; gap: var(--space-4); padding: 8px var(--space-4);
-  border-bottom: 1px solid var(--hairline); background: rgba(12,12,18,0.85); }
-.app-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: -0.02em; }
-.app-brand i { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--cobalt), var(--violet));
-  box-shadow: 0 0 14px var(--cobalt-glow); display: inline-block; }
-.app-tabs { display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--elevated);
-  border: 1px solid var(--hairline); }
-.app-tabs button, .app-ghost { appearance: none; border: 0; background: transparent; color: var(--text-muted); font: inherit;
-  font-weight: 500; padding: 4px 14px; border-radius: var(--radius-pill); cursor: pointer; }
-.app-tabs button[aria-pressed="true"] { color: var(--text); background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
-.app-ghost:hover { color: var(--text); }
-.app-spacer { flex: 1; }
-.app-strip { display: flex; align-items: center; gap: var(--space-3); padding: 6px var(--space-4); font-size: 12px;
-  border-bottom: 1px solid var(--hairline); color: var(--text-muted); background: var(--card); }
-.app-strip button { appearance: none; border: 1px solid var(--hairline); background: var(--elevated); color: var(--text);
-  font: inherit; padding: 2px 10px; border-radius: var(--radius-pill); cursor: pointer; }
-.app-body { min-height: 0; position: relative; }
-.app-pane { height: 100%; }
-.app-pane[hidden] { display: none; }
-.app-center { height: 100%; display: grid; place-items: center; color: var(--text-muted); }
-.app-err { color: var(--warn); align-content: center; gap: var(--space-3); }
-.app-err button { appearance: none; border: 1px solid var(--hairline); background: var(--elevated); color: var(--text);
-  font: inherit; padding: 4px 14px; border-radius: var(--radius-pill); cursor: pointer; }
-`;
+/** Read by public/theme.js before the first paint; SQLite holds the real preference. */
+const THEME_KEY = "elodev.theme";
+/** Where the ghost-text switch lived before 0.42.0. */
+const OLD_FIM_KEY = "elodev.editor.fimGhostText";
+
+/** Returns the old ghost-text choice once, then forgets it. */
+function takeOldFimChoice(): boolean | null {
+  try {
+    const old = localStorage.getItem(OLD_FIM_KEY);
+    localStorage.removeItem(OLD_FIM_KEY);
+    return old === null ? null : old === "1";
+  } catch {
+    return null;
+  }
+}
 
 async function installUpdate(): Promise<void> {
   const update = await checkUpdate();
@@ -62,7 +57,58 @@ export default function App() {
   const [view, setView] = useState<View>("code");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [strip, setStrip] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
+  const [strip, setStrip] = useState<Strip | null>(null);
+  const [claim, setClaim] = useState<ClaimState>({ phase: "idle" });
+  const claimingRef = useRef(false);
+  /** Extra text of the last "done" event, e.g. that the session will not survive a restart. */
+  const claimNoteRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
+  // Null until loaded: the editor starts with the stored font, theme and layout.
+  const [prefs, setPrefs] = useState<UserPreferences | null>(null);
+  const prefsRef = useRef<UserPreferences>(DEFAULT_PREFERENCES);
+  const prefsSaveRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Good news does not need to be dismissed by hand.
+  useEffect(() => {
+    if (!strip?.brief) return;
+    const t = window.setTimeout(() => setStrip(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [strip]);
+
+  const notice = useCallback((text: string) => setStrip({ text }), []);
+  const open = useCallback(
+    (url: string) => {
+      openUrl(url).catch((e) => notice(`Couldn't open your browser: ${String(e)}`));
+    },
+    [notice],
+  );
+
+  const changePrefs = useCallback(
+    (patch: Partial<UserPreferences>) => {
+      const next = { ...prefsRef.current, ...patch };
+      prefsRef.current = next;
+      setPrefs(next);
+      // One after the other, so the last change is also the one that is stored.
+      prefsSaveRef.current = prefsSaveRef.current
+        .then(() => invoke("cmd_set_preferences", { prefs: next }))
+        .catch((e) => notice(`Couldn't save your preferences: ${String(e)}`));
+    },
+    [notice],
+  );
+
+  const theme = prefs?.theme;
+  useEffect(() => {
+    if (!theme) return;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Only the first frame of the next launch depends on this.
+    }
+    getCurrentWindow()
+      .setTheme(theme)
+      .catch((e) => console.warn("could not set the window theme", e));
+  }, [theme]);
   const [error, setError] = useState<string | null>(null);
 
   const refreshProfile = useCallback(async () => {
@@ -78,7 +124,9 @@ export default function App() {
   }, []);
 
   const loadNext = useCallback(async (skillId: string | null, skipAttempt: boolean) => {
+    const seq = ++loadSeqRef.current;
     const next = await invoke("cmd_next_problem", { skillId, skipAttempt });
+    if (seq !== loadSeqRef.current) return; // a later pick wins
     setCurrent(next);
     setView("code");
   }, []);
@@ -110,11 +158,49 @@ export default function App() {
     try {
       await refreshProfile();
       await refreshTree();
-      await loadNext(null, false);
+      let stored = await invoke("cmd_get_preferences", {});
+      const oldFim = takeOldFimChoice();
+      if (oldFim !== null) stored = await invoke("cmd_set_preferences", { prefs: { ...stored, fimGhostText: oldFim } });
+      prefsRef.current = stored;
+      setPrefs(stored);
+      if (stored.launchToEditor) await loadNext(null, false);
+      else setView("home");
     } catch (e) {
       setError(String(e));
     }
   }, [refreshProfile, refreshTree, loadNext]);
+
+  const showUpdate = useCallback(
+    (info: AppUpdateInfo) => {
+      const openRelease = { label: "Open release", run: () => open(info.url) };
+      if (info.kind === "manual-deb") {
+        setStrip({ text: `Elodev ${info.version} is available — install the new .deb`, action: openRelease });
+        return;
+      }
+      setStrip({
+        text: `Elodev ${info.version} is available`,
+        action: {
+          label: "Install and restart",
+          run: () => {
+            setStrip({ text: `Installing Elodev ${info.version}…` });
+            installUpdate().catch(() => setStrip({ text: "The update could not be installed.", action: openRelease }));
+          },
+        },
+      });
+    },
+    [open],
+  );
+
+  const onCheckUpdate = useCallback(async () => {
+    notice("Checking for updates…");
+    try {
+      const info = await invoke("cmd_check_update", {});
+      if (info) showUpdate(info);
+      else setStrip({ text: "Elodev is up to date.", brief: true });
+    } catch (e) {
+      notice(`Couldn't check for updates: ${String(e)}`);
+    }
+  }, [notice, showUpdate]);
 
   useEffect(() => {
     let disposed = false;
@@ -122,37 +208,20 @@ export default function App() {
     (async () => {
       unlisten.push(
         // Also sent when a background sync uploads solves, which changes the "ready to claim" count.
-        await listen<{ stage: string }>(IPC_EVENTS.claimProgress, (ev) => {
-          if (ev.payload.stage === "done") void refreshProfile();
+        await listen<ClaimProgressEvent>(IPC_EVENTS.claimProgress, (ev) => {
+          const { stage, message } = ev.payload;
+          if (stage === "done") {
+            claimNoteRef.current = message;
+            void refreshProfile();
+          } else if (claimingRef.current && stage !== "error") {
+            setClaim({ phase: "running", stage, message });
+          }
         }),
         await listen<PackSyncStatus>(IPC_EVENTS.packsUpdated, (ev) => {
           setStrip({ text: `Problem pack ${ev.payload.activeVersion} loaded · ${ev.payload.problemCount} problems` });
           void refreshTree();
         }),
-        await listen<AppUpdateInfo>(IPC_EVENTS.appUpdate, (ev) => {
-          const info = ev.payload;
-          setStrip({
-            text:
-              info.kind === "manual-deb"
-                ? `Elodev ${info.version} is available — install the new .deb`
-                : `Elodev ${info.version} is available`,
-            action:
-              info.kind === "manual-deb"
-                ? { label: "Open release", run: () => void openUrl(info.url) }
-                : {
-                    label: "Install and restart",
-                    run: () => {
-                      setStrip({ text: `Installing Elodev ${info.version}…` });
-                      installUpdate().catch(() =>
-                        setStrip({
-                          text: "The update could not be installed.",
-                          action: { label: "Open release", run: () => void openUrl(info.url) },
-                        }),
-                      );
-                    },
-                  },
-          });
-        }),
+        await listen<AppUpdateInfo>(IPC_EVENTS.appUpdate, (ev) => showUpdate(ev.payload)),
       );
       if (disposed) unlisten.forEach((u) => u());
       else await boot();
@@ -161,18 +230,31 @@ export default function App() {
       disposed = true;
       unlisten.forEach((u) => u());
     };
-  }, [boot, refreshProfile, refreshTree]);
+  }, [boot, refreshProfile, refreshTree, showUpdate]);
+
+  /** The first visit to the editor picks a problem, unless one was already loaded. */
+  const showCode = useCallback(() => {
+    if (current) setView("code");
+    else tryLoadNext(null, false);
+  }, [current, tryLoadNext]);
+
+  const showTree = useCallback(() => {
+    setView("tree");
+    void refreshTree();
+  }, [refreshTree]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "t") {
-        e.preventDefault();
-        setView((v) => (v === "code" ? "tree" : "code"));
-      }
+      if (!e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "t") return;
+      // Not while something is on top of the view that would be switched.
+      if (e.defaultPrevented || e.repeat || drawerOpen || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      if (view === "tree") showCode();
+      else showTree();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [drawerOpen, view, showCode, showTree]);
 
   const onPlaced = useCallback(
     (r: UserRatingState) => {
@@ -200,64 +282,56 @@ export default function App() {
   );
 
   const onClaim = useCallback(async () => {
-    setStrip({ text: "Finish sign-in in your browser to claim your offline solves…" });
+    if (claimingRef.current) return;
+    claimingRef.current = true;
+    claimNoteRef.current = null;
+    setClaim({ phase: "running", stage: "waiting_browser", message: null });
+    notice("Finish sign-in in your browser to claim your offline solves…");
     try {
       const res = await invoke("cmd_start_loopback_claim", {});
+      setClaim({ phase: "done", result: res });
       const retrying = Math.max(0, (await refreshProfile()).unsyncedSolves - res.rejectedCount);
       setStrip({
-        text: `Claimed as @${res.handle} · ${res.syncedCount} solves verified${res.rejectedCount ? ` · ${res.rejectedCount} rejected` : ""}${retrying ? ` · ${retrying} will retry` : ""}`,
-        action: { label: "View profile", run: () => void openUrl(res.profileUrl) },
+        text: `Claimed as @${res.handle} · ${res.syncedCount} solves verified${res.rejectedCount ? ` · ${res.rejectedCount} rejected` : ""}${retrying ? ` · ${retrying} will retry` : ""}${claimNoteRef.current ? ` · ${claimNoteRef.current}` : ""}`,
+        action: { label: "View profile", run: () => open(res.profileUrl) },
       });
     } catch (e) {
-      setStrip({ text: `Claim failed: ${String(e)}` });
+      setClaim((c) => (c.phase === "done" ? c : { phase: "error", message: String(e) }));
+      notice(`Claim failed: ${String(e)}`);
+    } finally {
+      claimingRef.current = false;
     }
-  }, [refreshProfile]);
+  }, [notice, open, refreshProfile]);
 
   return (
     <div className="app">
-      <style>{CSS}</style>
       <header className="app-top">
-        <span className="app-brand">
-          <i aria-hidden="true" />
+        <button type="button" className="app-brand" onClick={() => setView("home")} title="Home">
           Elodev
-        </span>
-        <div className="app-tabs" role="group" aria-label="View">
-          <button aria-pressed={view === "code"} onClick={() => setView("code")}>
-            Code
-          </button>
-          <button
-            aria-pressed={view === "tree"}
-            onClick={() => {
-              setView("tree");
-              void refreshTree();
-            }}
-            title="Ctrl+T"
-          >
-            Skill Tree
-          </button>
-        </div>
+        </button>
         <span className="app-spacer" />
+        <button type="button" className="app-link" onClick={view === "tree" ? showCode : showTree} title="Ctrl+T">
+          {view === "tree" ? "Back to code" : "Skill tree"}
+        </button>
         <EloHeader
           rating={rating}
           unsyncedSolves={unsynced}
           onOpenProfile={() => setDrawerOpen((o) => !o)}
-          onClaim={() => void onClaim()}
         />
       </header>
-      {rating && rating.placementElo === null ? (
-        <PlacementBar onPlaced={onPlaced} />
-      ) : strip ? (
-        <div className="app-strip" role="status">
-          <span>{strip.text}</span>
-          {strip.action && <button onClick={strip.action.run}>{strip.action.label}</button>}
-          <span className="app-spacer" />
-          <button className="app-ghost" aria-label="Dismiss" onClick={() => setStrip(null)}>
-            ✕
-          </button>
-        </div>
-      ) : (
-        <div />
-      )}
+      <div>
+        {rating && rating.placementElo === null && <PlacementBar onPlaced={onPlaced} />}
+        {strip && (
+          <div className="app-strip" role="status">
+            <span>{strip.text}</span>
+            {strip.action && <button onClick={strip.action.run}>{strip.action.label}</button>}
+            <span className="app-spacer" />
+            <button className="app-ghost" aria-label="Dismiss" onClick={() => setStrip(null)}>
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
       <div className="app-body">
         {error ? (
           <div className="app-center app-err" role="alert">
@@ -267,17 +341,30 @@ export default function App() {
         ) : (
           <>
             {view === "tree" && (
-              <SkillTreeCanvas nodes={tree} readOnly={false} onSelectSkill={onSelectSkill} height="100%" />
+              <SkillTreeCanvas nodes={tree} readOnly={false} onSelectSkill={onSelectSkill} height="100%" themeMode={theme} />
+            )}
+            {view === "home" && prefs && (
+              <HomeScreen
+                lastProblemTitle={current?.problem.title ?? null}
+                rating={rating}
+                launchToEditor={prefs.launchToEditor}
+                onResume={showCode}
+                onAdaptiveGrind={() => tryLoadNext(null, false)}
+                onOpenTree={showTree}
+                onToggleLaunchToEditor={(launchToEditor) => changePrefs({ launchToEditor })}
+              />
             )}
             {/* Stays mounted behind the tree: unmounting would throw away the code being written. */}
             <div className="app-pane" hidden={view !== "code"}>
-              {current && rating ? (
+              {current && rating && prefs ? (
                 <CodeWorkspace
                   current={current}
-                  rating={rating}
                   active={view === "code"}
                   onRatingChange={onRatingChange}
                   onProblemChange={setCurrent}
+                  prefs={prefs}
+                  onPrefsChange={changePrefs}
+                  onNotice={notice}
                 />
               ) : (
                 <div className="app-center">Warming up Python…</div>
@@ -285,7 +372,14 @@ export default function App() {
             </div>
           </>
         )}
-        <ProfileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} refreshKey={refreshKey} />
+        <ProfileDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          refreshKey={refreshKey}
+          claim={claim}
+          onClaim={() => void onClaim()}
+          onCheckUpdate={() => void onCheckUpdate()}
+        />
       </div>
     </div>
   );

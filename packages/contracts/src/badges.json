@@ -9,7 +9,7 @@
     { "id": "extender-5", "label": "Extender", "description": "Solve 5 extend-mode problems", "tier": "silver", "kind": "mode", "mode": "extend", "threshold": 5 },
     { "id": "mastery-5", "label": "Syntax Adept", "description": "Master 5 skills", "tier": "bronze", "kind": "mastered", "threshold": 5 },
     { "id": "mastery-20", "label": "Syntax Sage", "description": "Master 20 skills", "tier": "silver", "kind": "mastered", "threshold": 20 },
-    { "id": "mastery-all", "label": "Tree Complete", "description": "Master every skill in the tree", "tier": "cobalt", "kind": "mastered", "threshold": 59 },
+    { "id": "mastery-all", "label": "Tree Complete", "description": "Master every skill in the tree", "tier": "cobalt", "kind": "mastered", "threshold": 0, "dynamicThreshold": "skill_count" },
     { "id": "elo-1200", "label": "Practitioner", "description": "Reach 1200 Elo", "tier": "bronze", "kind": "elo", "threshold": 1200 },
     { "id": "elo-1900", "label": "Candidate Master", "description": "Reach 1900 Elo", "tier": "silver", "kind": "elo", "threshold": 1900 },
     { "id": "elo-2300", "label": "International Master", "description": "Reach 2300 Elo", "tier": "gold", "kind": "elo", "threshold": 2300 },

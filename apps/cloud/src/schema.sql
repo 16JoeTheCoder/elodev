@@ -1,5 +1,6 @@
 -- ELODEV D1 SCHEMA (frozen). Raw SQL only. Timestamps are INTEGER unix epoch milliseconds.
 -- Apply: wrangler d1 execute elodev --remote --file apps/cloud/src/schema.sql
+-- A database created before v0.42.0 needs migrations/0001_v0.42.0.sql first (once).
 
 PRAGMA foreign_keys = ON;
 
@@ -21,6 +22,9 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at      INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_users_elo ON users (visible_elo DESC, total_solves DESC);
+CREATE INDEX IF NOT EXISTS idx_users_leaderboard
+  ON users (visible_elo DESC, total_solves DESC, created_at ASC)
+  WHERE provisional = 0;
 
 -- No longer written: user_sessions replaced it. Kept so existing databases still match this file.
 CREATE TABLE IF NOT EXISTS device_sessions (
@@ -50,6 +54,7 @@ CREATE TABLE IF NOT EXISTS verified_solves (
   code_sha256   TEXT NOT NULL,
   solved_at     INTEGER NOT NULL,
   verified_at   INTEGER NOT NULL,
+  assisted      INTEGER NOT NULL DEFAULT 0,         -- 1: counts as a solve, earns no Elo or provisional credit
   UNIQUE (user_id, local_id)
 );
 CREATE INDEX IF NOT EXISTS idx_verified_solves_user ON verified_solves (user_id, solved_at DESC);
@@ -98,7 +103,7 @@ CREATE TABLE IF NOT EXISTS staging_queue (
   verify_passed       INTEGER NOT NULL DEFAULT 0,
   verify_report_json  TEXT,                         -- BatchVerifyResult JSON
   status              TEXT NOT NULL DEFAULT 'pending_review'
-                      CHECK (status IN ('pending_review','approved','rejected','published')),
+                      CHECK (status IN ('pending_review','approved','publishing','rejected','published')),
   submitted_by        TEXT NOT NULL,                -- 'mcp' | CF Access email
   reject_reason       TEXT,
   created_at          INTEGER NOT NULL,
@@ -140,6 +145,9 @@ CREATE TABLE IF NOT EXISTS publish_requests (
   created_at     INTEGER NOT NULL,
   resolved_at    INTEGER
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_publish_requests_pending
+  ON publish_requests (version)
+  WHERE status = 'pending';
 
 CREATE TABLE IF NOT EXISTS admin_settings (
   key         TEXT PRIMARY KEY,                     -- 'mcp_pin'
@@ -198,3 +206,11 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_expiry ON user_sessions (expires_at);
+
+-- Fixed-window rate limiter; expired rows are removed by purgeExpired().
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket    TEXT PRIMARY KEY,                       -- 'sync:<user_id>' | 'oauth:<ip_hash>' | 'xchg:<code_hash>'
+  count     INTEGER NOT NULL,
+  reset_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits (reset_at);

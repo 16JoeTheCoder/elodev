@@ -280,6 +280,8 @@ export interface BadgeDef {
   tier: BadgeTier;
   kind: BadgeKind;
   threshold: number;
+  /** "skill_count": the threshold is the number of skills in the active tree and `threshold` is ignored. */
+  dynamicThreshold?: "skill_count";
   mode?: ProblemMode;
 }
 
@@ -367,6 +369,8 @@ export interface ClaimSolveItem {
   skillId: string | null;
   elapsedMs: number;
   solvedAt: string; // ISO-8601
+  /** Solved with the reference in view: synced, but worth no Elo or provisional credit. Absent = false. */
+  assisted?: boolean;
 }
 
 /** POST /api/sync/claim (Bearer session token). Max 200 items/request; server verifies in /verify-batch chunks of 10. */
@@ -451,7 +455,8 @@ export const VERIFY_BATCH_MAX = 10;
 
 // ───────────────────────────── Admin ─────────────────────────────
 
-export type StagingStatus = "pending_review" | "approved" | "rejected" | "published";
+/** "publishing" is the short-lived claim held while a release is being built and uploaded. */
+export type StagingStatus = "pending_review" | "approved" | "publishing" | "rejected" | "published";
 
 export interface StagingItem {
   id: string;
@@ -528,6 +533,48 @@ export interface ApiError {
   detail?: string;
 }
 
+// ───────────────────────────── Preferences ─────────────────────────────
+
+export type ThemeMode = "dark" | "light";
+export type LayoutPreset = "side-by-side" | "zen";
+
+/** Persisted by Rust as one JSON row. Out-of-range numbers are clamped there. */
+export interface UserPreferences {
+  theme: ThemeMode;
+  layoutPreset: LayoutPreset;
+  /** Prompt pane width, 25..75. */
+  splitPercent: number;
+  fimGhostText: boolean;
+  launchToEditor: boolean;
+  /** 10..32 */
+  fontSize: number;
+  /** 2 | 4 */
+  tabWidth: number;
+  wordWrap: boolean;
+  lineNumbers: boolean;
+  autocompleteEnabled: boolean;
+}
+
+export const DEFAULT_PREFERENCES: UserPreferences = {
+  theme: "dark",
+  layoutPreset: "side-by-side",
+  splitPercent: 40,
+  fimGhostText: true,
+  launchToEditor: true,
+  fontSize: 14,
+  tabWidth: 4,
+  wordWrap: false,
+  lineNumbers: true,
+  autocompleteEnabled: true,
+};
+
+export const DRAFT_MAX_BYTES = 256 * 1024;
+
+export interface ReferenceSolutionResult {
+  problemId: string;
+  referenceSolution: string;
+}
+
 // ───────────────────────────── Tauri IPC (frozen) ─────────────────────────────
 
 /**
@@ -538,7 +585,7 @@ export interface IpcCommands {
   cmd_run_code: { args: { problemId: string; code: string }; result: RunResult };
   /** Records a graded attempt. "easy"/"hard" REQUIRE a passing cmd_run_code for this problemId+code in this session. */
   cmd_submit_rating: {
-    args: { problemId: string; code: string; grade: Grade; skipAttempt: boolean; elapsedMs: number };
+    args: { problemId: string; code: string; grade: Grade; skipAttempt: boolean; elapsedMs: number; assisted?: boolean };
     result: UserRatingState;
   };
   /** skillId: grind/skip that skill; omitted → FSRS-due review or adaptive pick. */
@@ -551,6 +598,15 @@ export interface IpcCommands {
   cmd_autocomplete_python: { args: { code: string; line: number; column: number }; result: CompletionItem[] };
   cmd_get_profile: { args: Record<string, never>; result: LocalProfile };
   cmd_start_loopback_claim: { args: Record<string, never>; result: ClaimResult };
+  /** Rejects unless the problem was already passed (stored solve, or a passing run in this session). */
+  cmd_get_reference_solution: { args: { problemId: string }; result: ReferenceSolutionResult };
+  /** code: at most DRAFT_MAX_BYTES of UTF-8. */
+  cmd_save_draft: { args: { problemId: string; code: string }; result: void };
+  cmd_load_draft: { args: { problemId: string }; result: string | null };
+  cmd_get_preferences: { args: Record<string, never>; result: UserPreferences };
+  /** Returns the stored (clamped) value. */
+  cmd_set_preferences: { args: { prefs: UserPreferences }; result: UserPreferences };
+  cmd_check_update: { args: Record<string, never>; result: AppUpdateInfo | null };
 }
 
 export type IpcCommandName = keyof IpcCommands;

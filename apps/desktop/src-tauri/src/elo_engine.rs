@@ -5,7 +5,7 @@
 //! shown to the user: a hidden adaptive Elo that can drop, FSRS-5 review cards per
 //! problem, and the deterministic picker behind `cmd_next_problem`.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 
@@ -42,6 +42,7 @@ pub struct RatedSolve {
     pub problem_elo: i64,
     pub grade: Grade,
     pub skip_attempt: bool,
+    pub assisted: bool,
 }
 
 pub fn credit_for(s: &RatedSolve) -> i64 {
@@ -54,12 +55,15 @@ pub fn compute_rating(placement_elo: Option<i64>, solves: &[RatedSolve]) -> User
     let floor = placement_elo.unwrap_or(ELO_FLOOR);
     let mut best: HashMap<&str, i64> = HashMap::new();
     let mut band_ids: HashSet<&str> = HashSet::new();
-    let mut total_solves = 0i64;
+    let mut solved_ids: HashSet<&str> = HashSet::new();
     for s in solves {
         if s.grade == Grade::Fail {
             continue;
         }
-        total_solves += 1;
+        solved_ids.insert(s.problem_id.as_str());
+        if s.assisted {
+            continue;
+        }
         // Clamped so a below-floor solve can never displace floor padding and lower the rating.
         let c = credit_for(s).max(floor);
         let e = best.entry(s.problem_id.as_str()).or_insert(c);
@@ -94,7 +98,7 @@ pub fn compute_rating(placement_elo: Option<i64>, solves: &[RatedSolve]) -> User
         provisional_solves_left,
         placement_elo,
         peak_elo: elo,
-        total_solves,
+        total_solves: solved_ids.len() as i64,
     }
 }
 
@@ -170,23 +174,43 @@ where
         .collect()
 }
 
-/// Consecutive UTC days with ≥1 solve, ending today or yesterday (relative to now_iso).
+/// The UTC day an ISO timestamp starts with, or None when it is not a real calendar day.
+fn utc_day(iso: &str) -> Option<NaiveDate> {
+    let day = iso.get(..10)?;
+    let shaped = day.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() });
+    if !shaped {
+        return None;
+    }
+    NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()
+}
+
+/// Consecutive UTC days with ≥1 solve, ending today or yesterday (relative to now_iso). 0 when now_iso is malformed.
 pub fn compute_streak_days(solved_at_iso: &[String], now_iso: &str) -> i64 {
-    let days: HashSet<&str> = solved_at_iso.iter().filter_map(|s| s.get(..10)).collect();
-    let Some(mut cursor) = now_iso.get(..10).and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
-    else {
+    let days: HashSet<NaiveDate> = solved_at_iso.iter().filter_map(|s| utc_day(s)).collect();
+    let Some(mut cursor) = utc_day(now_iso) else {
         return 0;
     };
-    let has = |d: NaiveDate| days.contains(d.format("%Y-%m-%d").to_string().as_str());
-    if !has(cursor) {
+    if !days.contains(&cursor) {
         cursor -= Duration::days(1);
     }
     let mut streak = 0;
-    while has(cursor) {
+    while days.contains(&cursor) {
         streak += 1;
         cursor -= Duration::days(1);
     }
     streak
+}
+
+/// Longest run of consecutive UTC days with ≥1 solve anywhere in the history.
+pub fn compute_peak_streak_days(solved_at_iso: &[String]) -> i64 {
+    let days: BTreeSet<NaiveDate> = solved_at_iso.iter().filter_map(|s| utc_day(s)).collect();
+    let (mut peak, mut run, mut prev) = (0, 0, None::<NaiveDate>);
+    for d in days {
+        run = if prev.is_some_and(|p| d - p == Duration::days(1)) { run + 1 } else { 1 };
+        peak = peak.max(run);
+        prev = Some(d);
+    }
+    peak
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -196,6 +220,12 @@ pub struct BadgeStats {
     pub mastered_count: i64,
     pub peak_elo: i64,
     pub streak_days: i64,
+    /// Longest streak ever; streak badges use max(streak_days, peak_streak_days).
+    pub peak_streak_days: i64,
+    /// Elo badges cannot be earned from a provisional (placement-only) rating.
+    pub provisional: bool,
+    /// Skills in the active tree; the threshold of `skill_count` badges.
+    pub skill_count: i64,
 }
 
 fn mode_count(m: &SolvesByMode, mode: ProblemMode) -> i64 {
@@ -217,11 +247,17 @@ pub fn evaluate_badges(
                 BadgeKind::Solves => stats.total_solves,
                 BadgeKind::Mode => d.mode.map(|m| mode_count(&stats.solves_by_mode, m)).unwrap_or(0),
                 BadgeKind::Mastered => stats.mastered_count,
+                BadgeKind::Elo if stats.provisional => 0,
                 BadgeKind::Elo => stats.peak_elo,
-                BadgeKind::Streak => stats.streak_days,
+                BadgeKind::Streak => stats.streak_days.max(stats.peak_streak_days),
+            };
+            let threshold = if d.dynamic_threshold.as_deref() == Some("skill_count") {
+                stats.skill_count.max(1)
+            } else {
+                d.threshold
             };
             let prior = earned_at.get(&d.id);
-            let earned = value >= d.threshold || prior.is_some();
+            let earned = value >= threshold || prior.is_some();
             BadgeData {
                 id: d.id.clone(),
                 label: d.label.clone(),
@@ -232,7 +268,7 @@ pub fn evaluate_badges(
                 progress: if earned {
                     1.0
                 } else {
-                    (value as f64 / d.threshold as f64).clamp(0.0, 1.0)
+                    (value as f64 / threshold as f64).clamp(0.0, 1.0)
                 },
             }
         })
@@ -274,6 +310,9 @@ pub const FSRS_DECAY: f64 = -0.5;
 pub const FSRS_FACTOR: f64 = 19.0 / 81.0;
 pub const FSRS_DESIRED_RETENTION: f64 = 0.9;
 pub const FSRS_MAX_INTERVAL_DAYS: f64 = 36_500.0;
+pub const FSRS_MAX_ELAPSED_DAYS: f64 = 365.0;
+/// After this many due reviews in a row, one adaptive problem is served if any is unsolved.
+pub const DUE_STREAK_CAP: u32 = 3;
 /// A lapsed problem comes back after a short relearning step.
 pub const FSRS_RELEARN_MINUTES: i64 = 10;
 
@@ -360,7 +399,14 @@ pub fn fsrs_review(card: Option<&FsrsCard>, problem_id: &str, rating: FsrsRating
             i64::from(rating == FsrsRating::Again),
         ),
         Some(c) => {
-            let elapsed = (now - c.last_review).num_seconds().max(0) as f64 / 86_400.0;
+            let elapsed = ((now - c.last_review).num_seconds().max(0) as f64 / 86_400.0).min(FSRS_MAX_ELAPSED_DAYS);
+            // A corrupt row restarts from the initial values instead of poisoning every later review.
+            let sound = |v: f64, fallback: f64| if v.is_finite() && v > 0.0 { v } else { fallback };
+            let c = &FsrsCard {
+                stability: sound(c.stability, FSRS_W[(rating as usize) - 1]),
+                difficulty: sound(c.difficulty, fsrs_init_difficulty(g)).clamp(1.0, 10.0),
+                ..c.clone()
+            };
             let d = fsrs_next_difficulty(c.difficulty, g);
             let s = if elapsed < 1.0 {
                 fsrs_short_term_stability(c.stability, g)
@@ -413,6 +459,8 @@ pub struct SelectionInput<'a> {
     pub placement_pending: bool,
     /// Most recently served problem; avoided when an alternative exists.
     pub last_problem_id: Option<&'a str>,
+    /// FsrsDue problems served back to back just before this pick.
+    pub recent_due_streak: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -524,7 +572,8 @@ pub fn select_next(input: &SelectionInput<'_>) -> Result<Selection, String> {
             due.retain(|c| c.problem_id != a);
         }
     }
-    if let Some(card) = due.first() {
+    let interleave = input.recent_due_streak >= DUE_STREAK_CAP && problems.iter().any(|p| !input.solved.contains(&p.id));
+    if let Some(card) = due.first().filter(|_| !interleave) {
         return Ok(Selection {
             index: by_id[card.problem_id.as_str()],
             reason: NextProblemReason::FsrsDue,
@@ -550,7 +599,7 @@ mod tests {
     use crate::contracts::{BadgesFile, SkillTreeFile, BADGES_JSON, SKILL_TREE_JSON};
 
     fn s(id: &str, elo: i64, grade: Grade, skip: bool) -> RatedSolve {
-        RatedSolve { problem_id: id.into(), problem_elo: elo, grade, skip_attempt: skip }
+        RatedSolve { problem_id: id.into(), problem_elo: elo, grade, skip_attempt: skip, assisted: false }
     }
 
     fn tree() -> Vec<SkillTreeNodeDef> {
@@ -607,7 +656,7 @@ mod tests {
         assert!(!r.provisional);
         assert_eq!(r.provisional_solves_left, 0);
         assert_eq!(r.peak_elo, 1027);
-        assert_eq!(r.total_solves, 5);
+        assert_eq!(r.total_solves, 4);
         assert_eq!(r.placement_elo, None);
         assert_eq!(credit_for(&s("x", 700, Grade::Hard, true)), 750);
         assert_eq!(credit_for(&s("x", 700, Grade::Easy, true)), 800);
@@ -764,6 +813,9 @@ mod tests {
             mastered_count: 0,
             peak_elo: 400,
             streak_days: 0,
+            peak_streak_days: 0,
+            provisional: true,
+            skill_count: 59,
         };
         let out = evaluate_badges(&defs, &stats, &HashMap::new());
         assert_eq!(out.len(), defs.len());
@@ -781,6 +833,68 @@ mod tests {
         assert!(out[0].earned);
         assert_eq!(out[0].earned_at.as_deref(), Some("2026-01-01T00:00:00Z"));
         assert_eq!(out[0].progress, 1.0);
+    }
+
+    #[test]
+    fn assisted_solves_count_but_earn_nothing() {
+        let assisted = |id: &str| RatedSolve { assisted: true, ..s(id, 1500, Grade::Easy, true) };
+        let mut solves = vec![assisted("a"), assisted("b"), assisted("a")];
+        let r = compute_rating(Some(800), &solves);
+        assert_eq!((r.elo, r.provisional_solves_left, r.total_solves), (800, 2, 2));
+        // A solo rematch earns the credit without adding a second solve.
+        solves.push(s("a", 1500, Grade::Easy, false));
+        let r = compute_rating(Some(800), &solves);
+        assert!(r.elo > 800);
+        assert_eq!((r.provisional_solves_left, r.total_solves), (1, 2));
+    }
+
+    #[test]
+    fn badge_gates() {
+        let defs = serde_json::from_str::<BadgesFile>(BADGES_JSON).unwrap().badges;
+        let mut stats = BadgeStats {
+            total_solves: 0,
+            solves_by_mode: SolvesByMode::default(),
+            mastered_count: 0,
+            peak_elo: 1900,
+            streak_days: 0,
+            peak_streak_days: 7,
+            provisional: true,
+            skill_count: 59,
+        };
+        let earned = |st: &BadgeStats, id: &str| {
+            evaluate_badges(&defs, st, &HashMap::new()).into_iter().find(|b| b.id == id).unwrap().earned
+        };
+        assert!(!earned(&stats, "elo-1200"));
+        assert!(earned(&stats, "streak-7"));
+        assert!(!earned(&stats, "mastery-all"));
+        stats.provisional = false;
+        assert!(earned(&stats, "elo-1900"));
+        stats.mastered_count = 59;
+        assert!(earned(&stats, "mastery-all"));
+        stats.skill_count = 60;
+        assert!(!earned(&stats, "mastery-all"));
+    }
+
+    #[test]
+    fn peak_streak_and_malformed_dates() {
+        let days = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let hist = days(&["2026-01-31T09:00:00Z", "2026-02-01T09:00:00Z", "2026-02-02T09:00:00Z", "2026-02-02T10:00:00Z", "2026-03-01T00:00:00Z", "junk", "2026-02-30T00:00:00Z"]);
+        assert_eq!(compute_peak_streak_days(&hist), 3);
+        assert_eq!(compute_peak_streak_days(&[]), 0);
+        assert_eq!(compute_streak_days(&hist, "not-a-date"), 0);
+        assert_eq!(compute_streak_days(&hist, ""), 0);
+    }
+
+    #[test]
+    fn fsrs_recovers_from_corrupt_cards() {
+        let now = Utc::now();
+        for bad in [f64::NAN, f64::INFINITY, 0.0, -3.0] {
+            let card = FsrsCard { problem_id: "p".into(), stability: bad, difficulty: bad, due: now, last_review: now - Duration::days(4000), reps: 3, lapses: 0 };
+            let next = fsrs_review(Some(&card), "p", FsrsRating::Good, now);
+            assert!(next.stability.is_finite() && next.stability > 0.0);
+            assert!((1.0..=10.0).contains(&next.difficulty));
+            assert!(next.due > now);
+        }
     }
 
     #[test]
@@ -860,6 +974,7 @@ mod tests {
             skip_attempt: false,
             placement_pending: false,
             last_problem_id: None,
+            recent_due_streak: 0,
         };
         let adaptive = select_next(&base).unwrap();
         assert_eq!(adaptive.reason, NextProblemReason::Adaptive);
@@ -882,6 +997,8 @@ mod tests {
         let due = select_next(&SelectionInput { cards: &cards, ..base }).unwrap();
         assert_eq!(due.reason, NextProblemReason::FsrsDue);
         assert_eq!(problems[due.index].id, "c");
+        let rest = select_next(&SelectionInput { cards: &cards, recent_due_streak: DUE_STREAK_CAP, ..base }).unwrap();
+        assert_eq!(rest.reason, NextProblemReason::Adaptive);
 
         let grind = select_next(&SelectionInput { skill_id: Some(&deep), ..base }).unwrap();
         assert_eq!(grind.reason, NextProblemReason::SkillGrind);

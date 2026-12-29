@@ -314,6 +314,9 @@ pub struct BadgeDef {
     pub tier: BadgeTier,
     pub kind: BadgeKind,
     pub threshold: i64,
+    /// "skill_count": the threshold is the number of skills in the active tree.
+    #[serde(default)]
+    pub dynamic_threshold: Option<String>,
     #[serde(default)]
     pub mode: Option<ProblemMode>,
 }
@@ -374,6 +377,9 @@ pub struct ClaimSolveItem {
     pub skill_id: Option<String>,
     pub elapsed_ms: i64,
     pub solved_at: String,
+    /// Solved with the reference in view: synced, but worth no Elo or provisional credit.
+    #[serde(default)]
+    pub assisted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -486,6 +492,76 @@ pub struct AppUpdateInfo {
     pub url: String,
 }
 
+// ───────────────────────────── Preferences ─────────────────────────────
+
+pub const DRAFT_MAX_BYTES: usize = 256 * 1024;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    Dark,
+    Light,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LayoutPreset {
+    #[default]
+    SideBySide,
+    Zen,
+}
+
+/// The container-level default fills any field missing from an older stored row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserPreferences {
+    pub theme: ThemeMode,
+    pub layout_preset: LayoutPreset,
+    pub split_percent: f64,
+    pub fim_ghost_text: bool,
+    pub launch_to_editor: bool,
+    pub font_size: f64,
+    pub tab_width: i64,
+    pub word_wrap: bool,
+    pub line_numbers: bool,
+    pub autocomplete_enabled: bool,
+}
+
+impl Default for UserPreferences {
+    fn default() -> Self {
+        Self {
+            theme: ThemeMode::Dark,
+            layout_preset: LayoutPreset::SideBySide,
+            split_percent: 40.0,
+            fim_ghost_text: true,
+            launch_to_editor: true,
+            font_size: 14.0,
+            tab_width: 4,
+            word_wrap: false,
+            line_numbers: true,
+            autocomplete_enabled: true,
+        }
+    }
+}
+
+impl UserPreferences {
+    pub fn clamped(mut self) -> Self {
+        let bound = |v: f64, lo: f64, hi: f64, fallback: f64| if v.is_finite() { v.clamp(lo, hi) } else { fallback };
+        self.split_percent = bound(self.split_percent, 25.0, 75.0, 40.0);
+        self.font_size = bound(self.font_size, 10.0, 32.0, 14.0);
+        self.tab_width = if self.tab_width == 2 { 2 } else { 4 };
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceSolutionResult {
+    pub problem_id: String,
+    pub reference_solution: String,
+}
+
 // ───────────────────────────── Sandbox ─────────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -534,6 +610,18 @@ mod tests {
         assert_eq!(tree.nodes.len(), 59);
         let badges: BadgesFile = serde_json::from_str(BADGES_JSON).unwrap();
         assert!(!badges.badges.is_empty());
+    }
+
+    #[test]
+    fn preferences_fill_missing_fields_and_clamp() {
+        let p: UserPreferences =
+            serde_json::from_str(r#"{"theme":"light","splitPercent":99,"fontSize":2,"tabWidth":7,"future":1}"#).unwrap();
+        let p = p.clamped();
+        assert_eq!(p.theme, ThemeMode::Light);
+        assert_eq!((p.split_percent, p.font_size, p.tab_width), (75.0, 10.0, 4));
+        assert!(p.launch_to_editor && p.autocomplete_enabled && !p.word_wrap);
+        let wire = serde_json::to_value(UserPreferences::default()).unwrap();
+        assert_eq!(wire["layoutPreset"], "side-by-side");
     }
 
     #[test]

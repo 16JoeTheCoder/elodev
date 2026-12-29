@@ -53,6 +53,13 @@ function parseSums(text: string): Map<string, string> {
   return out;
 }
 
+/** The API response is data: only follow it to GitHub's own hosts. */
+function isGithubUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !URL.canParse(value)) return false;
+  const { protocol, hostname } = new URL(value);
+  return protocol === "https:" && (hostname === "github.com" || hostname.endsWith(".githubusercontent.com"));
+}
+
 async function fetchDownloadInfo(env: Env): Promise<DownloadInfo> {
   const repo = env.GITHUB_REPO;
   const fallback: DownloadInfo = { version: null, exe: null, deb: null, releaseUrl: `https://github.com/${repo}/releases/latest` };
@@ -68,7 +75,7 @@ async function fetchDownloadInfo(env: Env): Promise<DownloadInfo> {
     const deb = assets.find((a) => /amd64\.deb$/i.test(a.name)) ?? assets.find((a) => /\.deb$/i.test(a.name));
     const sumsAsset = assets.find((a) => /^SHA256SUMS(\.txt)?$/i.test(a.name));
     let sums = new Map<string, string>();
-    if (sumsAsset) {
+    if (sumsAsset && isGithubUrl(sumsAsset.browser_download_url)) {
       try {
         const s = await fetch(sumsAsset.browser_download_url, {
           headers: { "user-agent": "elodev-worker" },

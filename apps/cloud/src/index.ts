@@ -22,11 +22,18 @@ const SECURITY_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "x-frame-options": "DENY",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
 };
+
+/** Pages that bypass the Worker get the same headers from apps/web/public/_headers; keep the two in step. */
+const HTML_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'";
 
 function harden(res: Response): Response {
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  if ((out.headers.get("content-type") ?? "").includes("text/html") && !out.headers.has("content-security-policy"))
+    out.headers.set("content-security-policy", HTML_CSP);
   return out;
 }
 

@@ -2,21 +2,21 @@
 /**
  * Seeds the Elodev cloud (R2 + D1) with the repo-root problem pack.
  *
- *   node scripts/seed_root_pack.mjs --local  [--config apps/cloud/wrangler.jsonc] [--skip-schema]
- *   node scripts/seed_root_pack.mjs --remote [--config apps/cloud/wrangler.jsonc] [--skip-schema]
+ *   node scripts/seed_root_pack.mjs --local  [--zip pack.zip] [--config apps/cloud/wrangler.jsonc] [--skip-schema]
+ *   node scripts/seed_root_pack.mjs --remote [--zip pack.zip] [--config apps/cloud/wrangler.jsonc] [--skip-schema]
  *   --persist-to <dir> (with --local) keeps wrangler state in an isolated directory.
  *   add --dry-run to build + verify the zip and SQL without calling wrangler.
  *
- * Source: newest repo-root elodev-core-*.zip, else manifest.json + packs/**.
- * Every problem file is verified against manifest.files (sha256) — any mismatch aborts.
+ * Source: repo-root manifest.json + packs/**, or the zip given with --zip. A zip is never picked up by itself.
+ * Every problem file is verified against manifest.files (sha256) and schema/problem.schema.json — any mismatch aborts.
  * Output zip layout (desktop loader format): manifest.json, packs/bN/elo_XXX.json, skill_tree.json.
  * Idempotent: INSERT OR REPLACE everywhere; the seeded version becomes the single active release.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, posix, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
@@ -40,7 +40,7 @@ function die(msg) {
 }
 
 function parseArgs(argv) {
-  const args = { target: null, config: "apps/cloud/wrangler.jsonc", skipSchema: false, dryRun: false, persistTo: null };
+  const args = { target: null, config: "apps/cloud/wrangler.jsonc", skipSchema: false, dryRun: false, persistTo: null, zip: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--local" || a === "--remote") {
@@ -48,6 +48,8 @@ function parseArgs(argv) {
       args.target = a;
     } else if (a === "--config") {
       args.config = argv[++i] ?? die("--config needs a path");
+    } else if (a === "--zip") {
+      args.zip = argv[++i] ?? die("--zip needs a path");
     } else if (a === "--persist-to") {
       args.persistTo = argv[++i] ?? die("--persist-to needs a directory");
     } else if (a === "--dry-run") {
@@ -55,7 +57,7 @@ function parseArgs(argv) {
     } else if (a === "--skip-schema") {
       args.skipSchema = true;
     } else if (a === "-h" || a === "--help") {
-      console.log("usage: node scripts/seed_root_pack.mjs --local|--remote [--config apps/cloud/wrangler.jsonc] [--persist-to dir] [--skip-schema] [--dry-run]");
+      console.log("usage: node scripts/seed_root_pack.mjs --local|--remote [--zip pack.zip] [--config apps/cloud/wrangler.jsonc] [--persist-to dir] [--skip-schema] [--dry-run]");
       process.exit(0);
     } else {
       die(`unknown argument ${a}`);
@@ -69,42 +71,48 @@ function parseArgs(argv) {
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const bandFor = (elo) => BANDS.find((b) => elo <= b.max) ?? BANDS[BANDS.length - 1];
 
-function canonicalProblemJson(p) {
-  const ordered = {
-    id: p.id,
-    slug: p.slug,
-    title: p.title,
-    elo: p.elo,
-    mode: p.mode,
-    estimated_minutes: p.estimated_minutes,
-    skills: p.skills,
-    prompt_md: p.prompt_md,
-    starter_code: p.starter_code,
-    reference_solution: p.reference_solution,
-    tests_py: p.tests_py,
-    hints: p.hints,
-  };
-  return `${JSON.stringify(ordered, null, 2)}\n`;
+/** Checks `value` against the JSON Schema keywords our schema uses. An unknown keyword aborts instead of being skipped. */
+function schemaIssues(schema, value, at = "$") {
+  const issues = [];
+  const fail = (msg) => issues.push(`${at}: ${msg}`);
+  const type = Array.isArray(value) ? "array" : value === null ? "null" : Number.isInteger(value) ? "integer" : typeof value;
+  const size = typeof value === "string" ? [...value].length : Array.isArray(value) ? value.length : 0;
+  for (const [k, want] of Object.entries(schema)) {
+    if (k === "type") {
+      if (type !== want && !(want === "number" && type === "integer")) return [`${at}: expected ${want}, got ${type}`];
+    } else if (k === "required") want.filter((p) => !(p in value)).forEach((p) => fail(`missing ${p}`));
+    else if (k === "properties") {
+      for (const [p, sub] of Object.entries(want)) if (p in value) issues.push(...schemaIssues(sub, value[p], `${at}.${p}`));
+    } else if (k === "additionalProperties") {
+      if (want === false) Object.keys(value).filter((p) => !(p in schema.properties)).forEach((p) => fail(`unexpected ${p}`));
+    } else if (k === "items") value.forEach((v, i) => issues.push(...schemaIssues(want, v, `${at}[${i}]`)));
+    else if (k === "pattern") new RegExp(want, "u").test(value) || fail(`does not match ${want}`);
+    else if (k === "enum") want.includes(value) || fail(`must be one of ${want.join(", ")}`);
+    else if (k === "minLength" || k === "minItems") size >= want || fail(`${k} ${want}`);
+    else if (k === "maxLength" || k === "maxItems") size <= want || fail(`${k} ${want}`);
+    else if (k === "minimum") value >= want || fail(`${k} ${want}`);
+    else if (k === "maximum") value <= want || fail(`${k} ${want}`);
+    else if (k === "uniqueItems") !want || new Set(value.map((v) => JSON.stringify(v))).size === value.length || fail("duplicate items");
+    else if (!["$schema", "$id", "title", "description"].includes(k)) die(`schema keyword ${k} is not supported here`);
+  }
+  return issues;
 }
 
 // ───────────────────────────── load source pack ─────────────────────────────
 
-function loadSource() {
-  const zips = readdirSync(ROOT)
-    .filter((f) => /^elodev-core-.*\.zip$/.test(f))
-    .map((f) => ({ f, mtime: statSync(join(ROOT, f)).mtimeMs }))
-    .sort((a, b) => b.mtime - a.mtime);
+function loadSource(zipPath) {
   /** @type {Record<string, Uint8Array>} */
   let entries = {};
   let source;
-  if (zips.length > 0) {
-    source = zips[0].f;
-    entries = unzipSync(readFileSync(join(ROOT, source)));
+  if (zipPath) {
+    if (!existsSync(zipPath)) die(`no such file: ${zipPath}`);
+    source = basename(zipPath);
+    entries = unzipSync(readFileSync(zipPath));
     if (!entries["manifest.json"]) die(`${source} has no manifest.json`);
   } else {
     source = "manifest.json + packs/**";
     const manifestPath = join(ROOT, "manifest.json");
-    if (!existsSync(manifestPath)) die("no elodev-core-*.zip and no manifest.json at the repo root");
+    if (!existsSync(manifestPath)) die("no manifest.json at the repo root");
     entries["manifest.json"] = new Uint8Array(readFileSync(manifestPath));
     const manifest = JSON.parse(strFromU8(entries["manifest.json"]));
     for (const p of Object.keys(manifest.files ?? {})) {
@@ -143,13 +151,12 @@ function loadSource() {
   }
   if (mismatches > 0) die(`${mismatches} integrity failure(s) in ${source}`);
 
+  const schema = JSON.parse(readFileSync(join(ROOT, "schema", "problem.schema.json"), "utf8"));
   const problems = manifest.problems.map((entry) => {
     const raw = JSON.parse(strFromU8(entries[entry.path]));
+    const issues = schemaIssues(schema, raw);
+    if (issues.length > 0) die(`${entry.path} breaks the schema:\n  ${issues.join("\n  ")}`);
     if (raw.id !== entry.id) die(`${entry.path}: id ${raw.id} != manifest ${entry.id}`);
-    for (const k of ["slug", "title", "mode", "prompt_md", "starter_code", "reference_solution", "tests_py"])
-      if (typeof raw[k] !== "string") die(`${entry.path}: ${k} must be a string`);
-    if (!Number.isInteger(raw.elo) || raw.elo < 400 || raw.elo > 2500) die(`${entry.path}: bad elo`);
-    if (!Array.isArray(raw.skills) || !Array.isArray(raw.hints) || raw.hints.length !== 3) die(`${entry.path}: bad skills/hints`);
     return { entry, raw };
   });
 
@@ -210,7 +217,7 @@ function chunkedInsert(table, columns, rows) {
   return out;
 }
 
-function buildSql({ manifest, problems, skillTree }, zipInfo) {
+function buildSql({ entries, manifest, problems, skillTree }, zipInfo) {
   const now = Date.now();
   const version = manifest.version;
   const stmts = [];
@@ -219,7 +226,7 @@ function buildSql({ manifest, problems, skillTree }, zipInfo) {
     ...chunkedInsert(
       "problems_live",
       ["id", "slug", "title", "elo", "mode", "estimated_minutes", "skills_json", "prompt_md", "starter_code", "reference_solution", "tests_py", "hints_json", "pack_version", "sha256", "updated_at"],
-      problems.map(({ raw }) => [
+      problems.map(({ entry, raw }) => [
         raw.id,
         raw.slug,
         raw.title,
@@ -233,13 +240,13 @@ function buildSql({ manifest, problems, skillTree }, zipInfo) {
         raw.tests_py,
         JSON.stringify(raw.hints),
         version,
-        sha256(Buffer.from(canonicalProblemJson(raw), "utf8")),
+        sha256(entries[entry.path]),
         now,
       ]),
     ),
   );
 
-  stmts.push("DELETE FROM skills_tree;");
+  // Upsert first, prune after: a failure in between leaves too many skills rather than none.
   stmts.push(
     ...chunkedInsert(
       "skills_tree",
@@ -247,6 +254,8 @@ function buildSql({ manifest, problems, skillTree }, zipInfo) {
       skillTree.nodes.map((n) => [n.id, n.label, JSON.stringify(n.prereqs ?? []), n.tier ?? 0, n.minElo ?? 400, n.problemCount ?? 0, now]),
     ),
   );
+
+  stmts.push(`DELETE FROM skills_tree WHERE id NOT IN (${skillTree.nodes.map((n) => lit(n.id)).join(", ")});`);
 
   stmts.push(`UPDATE pack_releases SET is_active = 0 WHERE version != ${lit(version)};`);
   stmts.push(
@@ -280,7 +289,7 @@ function main() {
   const config = resolve(ROOT, args.config);
   if (!existsSync(config)) die(`wrangler config not found: ${config}`);
 
-  const src = loadSource();
+  const src = loadSource(args.zip && resolve(args.zip));
   console.log(`[seed] source: ${src.source} — ${src.problems.length} problems, version ${src.manifest.version}`);
   if (src.problems.length !== src.manifest.total_problems && src.manifest.total_problems !== undefined)
     die(`manifest.total_problems=${src.manifest.total_problems} but problems[] has ${src.problems.length}`);

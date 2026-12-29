@@ -15,7 +15,8 @@ async function authorized(req: Request, env: Env): Promise<boolean> {
   if (req.headers.has("cf-access-jwt-assertion")) {
     const id = await verifyAccess(req, env);
     if (id && id.type === "service") {
-      if (!env.CF_ACCESS_SERVICE_CLIENT_ID) return true;
+      // Without a pinned client id every service token of the team would pass.
+      if (!env.CF_ACCESS_SERVICE_CLIENT_ID) return false;
       return id.commonName !== null && (await constantTimeEqualStrings(id.commonName, env.CF_ACCESS_SERVICE_CLIENT_ID));
     }
   }

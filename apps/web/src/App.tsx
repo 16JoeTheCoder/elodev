@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router";
 import { MotionConfig } from "motion/react";
 import { API, type DownloadInfo } from "@elodev/contracts";
@@ -26,24 +26,49 @@ const LINKS: ReadonlyArray<readonly [string, string, boolean?]> = [
 function useInstallerUrl(): string | undefined {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
-    fetch(API.downloads)
+    const ac = new AbortController();
+    fetch(API.downloads, { signal: ac.signal })
       .then((r) => (r.ok ? (r.json() as Promise<DownloadInfo>) : null))
       .then((d) => {
         const asset = detectDefaultOs() === "linux" ? d?.deb : d?.exe;
         if (asset) setUrl(asset.url);
       })
       .catch(() => {});
+    return () => ac.abort();
   }, []);
   return url;
 }
 
-/** Appears only after a Download press. */
+const TOAST_MS = 12_000;
+
+/** Appears only after a Download press. Stays while hovered or focused. */
 function DownloadToast({ state, onClose }: { state: string; onClose: () => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const held = hovered || focused;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (held) return;
+    const t = window.setTimeout(onClose, TOAST_MS);
+    return () => window.clearTimeout(t);
+  }, [held, onClose, state]);
+
   return (
     <div
       role="status"
-      className="bento-card"
-      style={{ position: "fixed", right: 16, bottom: 16, zIndex: 60, maxWidth: 320, display: "grid", gap: 6 }}
+      className="bento-card ed-toast"
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
       <b>{state === "ready" ? "Your download is starting" : "The installer isn’t available yet"}</b>
       <span className="text-muted">
@@ -79,6 +104,7 @@ export default function App() {
   const isLanding = pathname === "/";
   const installerUrl = useInstallerUrl();
   const [download, setDownload] = useState<string | null>(null);
+  const closeToast = useCallback(() => setDownload(null), []);
 
   useEffect(() => {
     if (!hash) {
@@ -89,6 +115,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div style={{ display: "contents" }} onClickCapture={(e) => {
+        // Only a plain left click (or Enter) starts a download in this tab.
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         const hit = (e.target as Element).closest("[data-dl]");
         if (hit) setDownload(hit.getAttribute("data-dl"));
       }}>
@@ -120,7 +148,7 @@ export default function App() {
                 </svg>
                 <span>GitHub</span>
               </a>
-              <a className="ed-nav-cta" href={installerUrl} data-dl={installerUrl ? "ready" : "missing"} tabIndex={0}>
+              <a className="ed-nav-cta" href={installerUrl ?? RELEASES_URL} data-dl={installerUrl ? "ready" : "missing"} tabIndex={0}>
                 Download
               </a>
             </div>
@@ -156,7 +184,7 @@ export default function App() {
           </Link>
         </footer>
       </div>
-      {download && <DownloadToast state={download} onClose={() => setDownload(null)} />}
+      {download && <DownloadToast state={download} onClose={closeToast} />}
       </div>
     </MotionConfig>
   );

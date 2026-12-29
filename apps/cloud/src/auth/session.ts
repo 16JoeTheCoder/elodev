@@ -4,14 +4,15 @@ import { randomToken, sha256Hex } from "./crypto";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 90 * DAY_MS;
 const RENEW_BELOW_MS = 30 * DAY_MS;
-const SESSION_COOKIE = "elodev_session";
+// __Host-: the browser refuses it without Secure and Path=/, or with a Domain, so no subdomain can plant one.
+const SESSION_COOKIE = "__Host-elodev_session";
 const SESSION_COOKIE_ATTRS = "HttpOnly; Secure; SameSite=Lax; Path=/";
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/; // base64url of 32 bytes
 
 export interface UserSession {
   userId: string;
   tokenHash: string;
-  /** Set-Cookie value to send when a web session was just extended, so the cookie outlives its old expiry too. */
+  /** Set-Cookie value that MUST reach the browser on every response: the old web token stopped working when this was minted. */
   renewedCookie: string | null;
 }
 
@@ -58,14 +59,28 @@ export async function requireUserSession(request: Request, env: Env): Promise<Us
     .first<{ user_id: string; expires_at: number }>();
   if (!row) return null;
 
-  let renewedCookie: string | null = null;
-  if (row.expires_at - now < RENEW_BELOW_MS) {
+  if (row.expires_at - now >= RENEW_BELOW_MS) return { userId: row.user_id, tokenHash, renewedCookie: null };
+  if (header !== null) {
+    // The desktop has no channel for a replacement token, so its session is only extended.
     await env.DB.prepare("UPDATE user_sessions SET expires_at = ?1 WHERE token_hash = ?2 AND revoked = 0")
       .bind(now + SESSION_TTL_MS, tokenHash)
       .run();
-    if (header === null) renewedCookie = sessionCookie(token);
+    return { userId: row.user_id, tokenHash, renewedCookie: null };
   }
-  return { userId: row.user_id, tokenHash, renewedCookie };
+  const nextToken = randomToken(32);
+  const nextHash = await sha256Hex(nextToken);
+  const rotated = await env.DB.prepare("UPDATE user_sessions SET token_hash = ?1, expires_at = ?2 WHERE token_hash = ?3 AND revoked = 0")
+    .bind(nextHash, now + SESSION_TTL_MS, tokenHash)
+    .run();
+  // A parallel request rotated it first; that response carries the new cookie.
+  if ((rotated.meta.changes ?? 0) !== 1) return { userId: row.user_id, tokenHash, renewedCookie: null };
+  return { userId: row.user_id, tokenHash: nextHash, renewedCookie: sessionCookie(nextToken) };
+}
+
+/** Ends whatever web session this browser holds; used when a new sign-in is about to replace its cookie. */
+export async function revokeCookieSession(request: Request, env: Env): Promise<void> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (token && TOKEN_RE.test(token)) await revokeSession(env, await sha256Hex(token));
 }
 
 export async function revokeSession(env: Env, tokenHash: string): Promise<void> {

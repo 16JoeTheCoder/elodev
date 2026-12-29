@@ -11,7 +11,7 @@ use std::time::Duration;
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
-use crate::contracts::{ClaimSolveItem, Grade, ProblemMode, SolvesByMode, ELO_FLOOR};
+use crate::contracts::{ClaimSolveItem, Grade, ProblemMode, SolvesByMode, UserPreferences, DRAFT_MAX_BYTES, ELO_FLOOR};
 use crate::elo_engine::{FsrsCard, RatedSolve};
 
 pub const KEY_DEVICE_ID: &str = "device_id";
@@ -22,7 +22,7 @@ pub const KEY_ACTIVE_PACK_VERSION: &str = "active_pack_version";
 /// "1" between cmd_set_placement and the first problem served afterwards.
 pub const KEY_PLACEMENT_PENDING: &str = "placement_pending";
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS settings (
@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS local_solves (
   skill_id     TEXT,
   elapsed_ms   INTEGER NOT NULL,
   solved_at    TEXT NOT NULL,
-  synced       INTEGER NOT NULL DEFAULT 0
+  synced       INTEGER NOT NULL DEFAULT 0,
+  assisted     INTEGER NOT NULL DEFAULT 0 CHECK (assisted IN (0,1))
 );
 CREATE INDEX IF NOT EXISTS idx_local_solves_problem ON local_solves(problem_id);
 CREATE INDEX IF NOT EXISTS idx_local_solves_synced  ON local_solves(synced, solved_at);
@@ -78,7 +79,54 @@ CREATE TABLE IF NOT EXISTS badge_awards (
   badge_id  TEXT PRIMARY KEY,
   earned_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS drafts (
+  problem_id TEXT PRIMARY KEY,
+  code       TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_preferences (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  prefs_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 "#;
+
+/// Creates or upgrades the schema in one transaction: a crash leaves the old version intact.
+fn migrate(conn: &mut Connection) -> Result<(), String> {
+    let version: i64 =
+        conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(e2s("user_version"))?;
+    if version > SCHEMA_VERSION {
+        return Err(format!("elodev.db was created by a newer Elodev (schema {version}); please update the app"));
+    }
+    let tx = conn.transaction().map_err(e2s("migration"))?;
+    tx.execute_batch(SCHEMA).map_err(e2s("schema"))?;
+    // Checked by column, not by version: early builds created tables before setting user_version.
+    let has_assisted: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('local_solves') WHERE name = 'assisted')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(e2s("migration"))?;
+    if !has_assisted {
+        tx.execute_batch(
+            "ALTER TABLE local_solves ADD COLUMN assisted INTEGER NOT NULL DEFAULT 0 CHECK (assisted IN (0,1));",
+        )
+        .map_err(e2s("migration"))?;
+    }
+    if version < 2 {
+        // Unusable memory states restart from neutral values; the review history is kept.
+        tx.execute_batch(
+            "UPDATE fsrs_cards SET stability = 1.0
+               WHERE typeof(stability) NOT IN ('real','integer') OR NOT (stability > 0 AND stability < 1e9);
+             UPDATE fsrs_cards SET difficulty = 5.0
+               WHERE typeof(difficulty) NOT IN ('real','integer') OR NOT (difficulty > 0 AND difficulty < 1e9);",
+        )
+        .map_err(e2s("migration"))?;
+    }
+    tx.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};")).map_err(e2s("user_version"))?;
+    tx.commit().map_err(e2s("migration"))
+}
 
 pub fn iso(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
@@ -104,11 +152,17 @@ fn grade_str(g: Grade) -> &'static str {
     }
 }
 
-fn parse_grade(s: &str) -> Grade {
-    match s {
-        "easy" => Grade::Easy,
-        "hard" => Grade::Hard,
-        _ => Grade::Fail,
+/// An unknown grade is a corrupt row, never silently a fail.
+fn parse_grade_strict(r: &Row<'_>, i: usize) -> rusqlite::Result<Grade> {
+    match r.get::<_, String>(i)?.as_str() {
+        "easy" => Ok(Grade::Easy),
+        "hard" => Ok(Grade::Hard),
+        "fail" => Ok(Grade::Fail),
+        other => Err(rusqlite::Error::FromSqlConversionFailure(
+            i,
+            rusqlite::types::Type::Text,
+            format!("unknown grade {other:?}").into(),
+        )),
     }
 }
 
@@ -125,6 +179,7 @@ pub struct AttemptWrite {
     pub grade: Grade,
     pub skip_attempt: bool,
     pub skill_id: Option<String>,
+    pub assisted: bool,
     pub elapsed_ms: i64,
     pub at: DateTime<Utc>,
     pub hidden_elo: f64,
@@ -148,24 +203,14 @@ impl Db {
         Self::init(Connection::open_in_memory().unwrap()).unwrap()
     }
 
-    fn init(conn: Connection) -> Result<Self, String> {
+    fn init(mut conn: Connection) -> Result<Self, String> {
         conn.busy_timeout(Duration::from_secs(5)).map_err(e2s("busy_timeout"))?;
         // PRAGMA journal_mode returns a row, so it is read as a query.
         conn.query_row("PRAGMA journal_mode=WAL", [], |r| r.get::<_, String>(0))
             .map_err(e2s("journal_mode"))?;
         conn.execute_batch("PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")
             .map_err(e2s("pragmas"))?;
-        let version: i64 = conn
-            .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .map_err(e2s("user_version"))?;
-        if version > SCHEMA_VERSION {
-            return Err(format!(
-                "elodev.db was created by a newer Elodev (schema {version}); please update the app"
-            ));
-        }
-        conn.execute_batch(SCHEMA).map_err(e2s("schema"))?;
-        conn.execute_batch(&format!("PRAGMA user_version={SCHEMA_VERSION};"))
-            .map_err(e2s("user_version"))?;
+        migrate(&mut conn)?;
         let db = Self { conn: Mutex::new(conn) };
         db.device_id()?;
         Ok(db)
@@ -190,6 +235,17 @@ impl Db {
             .execute("INSERT OR REPLACE INTO settings(key, value) VALUES (?1, ?2)", [key, value])
             .map(|_| ())
             .map_err(e2s("set setting"))
+    }
+
+    /// Points the app at a pack and pins its hash together, so a crash cannot separate them.
+    pub fn set_pack_pointer(&self, version: &str, sha_key: &str, sha256: &str) -> Result<(), String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(e2s("pack pointer"))?;
+        for (k, v) in [(sha_key, sha256), (KEY_ACTIVE_PACK_VERSION, version)] {
+            tx.execute("INSERT OR REPLACE INTO settings(key, value) VALUES (?1, ?2)", [k, v])
+                .map_err(e2s("pack pointer"))?;
+        }
+        tx.commit().map_err(e2s("pack pointer"))
     }
 
     pub fn delete_setting(&self, key: &str) -> Result<(), String> {
@@ -260,27 +316,32 @@ impl Db {
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)"
         } else {
             "INSERT INTO local_solves(id, problem_id, problem_elo, mode, skills_json, pack_version, code, grade,
-                                      skip_attempt, skill_id, elapsed_ms, solved_at, synced)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,0)"
+                                      skip_attempt, skill_id, elapsed_ms, solved_at, synced, assisted)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,0,?13)"
         };
-        tx.execute(
-            sql,
-            params![
-                a.id,
-                a.problem_id,
-                a.problem_elo,
-                mode_str(a.mode),
-                skills,
-                a.pack_version,
-                a.code,
-                grade_str(a.grade),
-                a.skip_attempt,
-                a.skill_id,
-                a.elapsed_ms,
-                at
-            ],
-        )
-        .map_err(e2s("record attempt"))?;
+        let (mode, grade) = (mode_str(a.mode), grade_str(a.grade));
+        let mut values: Vec<&dyn rusqlite::ToSql> = vec![
+            &a.id,
+            &a.problem_id,
+            &a.problem_elo,
+            &mode,
+            &skills,
+            &a.pack_version,
+            &a.code,
+            &grade,
+            &a.skip_attempt,
+            &a.skill_id,
+            &a.elapsed_ms,
+            &at,
+        ];
+        if a.grade != Grade::Fail {
+            values.push(&a.assisted);
+        }
+        tx.execute(sql, values.as_slice()).map_err(e2s("record attempt"))?;
+        if a.grade != Grade::Fail {
+            // A later review starts from the starter code, not from the old answer.
+            tx.execute("DELETE FROM drafts WHERE problem_id = ?1", [&a.problem_id]).map_err(e2s("draft"))?;
+        }
         tx.execute(
             "INSERT OR REPLACE INTO settings(key, value) VALUES (?1, ?2)",
             params![KEY_HIDDEN_ELO, a.hidden_elo.to_string()],
@@ -314,14 +375,15 @@ impl Db {
 
     pub fn rated_solves(&self) -> Result<Vec<RatedSolve>, String> {
         self.collect(
-            "SELECT problem_id, problem_elo, grade, skip_attempt FROM local_solves ORDER BY solved_at, id",
+            "SELECT problem_id, problem_elo, grade, skip_attempt, assisted FROM local_solves ORDER BY solved_at, id",
             "rated solves",
             |r| {
                 Ok(RatedSolve {
                     problem_id: r.get(0)?,
                     problem_elo: r.get(1)?,
-                    grade: parse_grade(&r.get::<_, String>(2)?),
+                    grade: parse_grade_strict(r, 2)?,
                     skip_attempt: r.get(3)?,
+                    assisted: r.get(4)?,
                 })
             },
         )
@@ -332,6 +394,12 @@ impl Db {
             .collect("SELECT DISTINCT problem_id FROM local_solves", "solved ids", |r| r.get(0))?
             .into_iter()
             .collect())
+    }
+
+    pub fn has_passed_problem(&self, problem_id: &str) -> Result<bool, String> {
+        self.lock()
+            .query_row("SELECT EXISTS(SELECT 1 FROM local_solves WHERE problem_id = ?1)", [problem_id], |r| r.get(0))
+            .map_err(e2s("passed problem"))
     }
 
     /// skillId → number of DISTINCT passed problems tagged with it.
@@ -353,9 +421,10 @@ impl Db {
         Ok(counts)
     }
 
+    /// DISTINCT passed problems per mode; rematches do not count again.
     pub fn solves_by_mode(&self) -> Result<SolvesByMode, String> {
         let rows: Vec<(String, i64)> = self.collect(
-            "SELECT mode, COUNT(*) FROM local_solves GROUP BY mode",
+            "SELECT mode, COUNT(DISTINCT problem_id) FROM local_solves GROUP BY mode",
             "solves by mode",
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
@@ -384,7 +453,7 @@ impl Db {
 
     pub fn unsynced_solves(&self) -> Result<Vec<ClaimSolveItem>, String> {
         self.collect(
-            "SELECT id, problem_id, pack_version, code, grade, skip_attempt, elapsed_ms, solved_at, skill_id
+            "SELECT id, problem_id, pack_version, code, grade, skip_attempt, elapsed_ms, solved_at, skill_id, assisted
              FROM local_solves WHERE synced = 0 ORDER BY solved_at, id",
             "unsynced solves",
             |r| {
@@ -393,11 +462,12 @@ impl Db {
                     problem_id: r.get(1)?,
                     pack_version: r.get(2)?,
                     code: r.get(3)?,
-                    grade: parse_grade(&r.get::<_, String>(4)?),
+                    grade: parse_grade_strict(r, 4)?,
                     skip_attempt: r.get(5)?,
                     elapsed_ms: r.get(6)?,
                     solved_at: r.get(7)?,
                     skill_id: r.get(8)?,
+                    assisted: r.get(9)?,
                 })
             },
         )
@@ -415,6 +485,50 @@ impl Db {
         }
         tx.commit().map_err(e2s("mark synced"))?;
         Ok(n)
+    }
+
+    // ── drafts / preferences ──
+
+    pub fn save_draft(&self, problem_id: &str, code: &str) -> Result<(), String> {
+        if code.len() > DRAFT_MAX_BYTES {
+            return Err("This draft is too large to save.".into());
+        }
+        self.lock()
+            .execute(
+                "INSERT OR REPLACE INTO drafts(problem_id, code, updated_at) VALUES (?1, ?2, ?3)",
+                [problem_id, code, iso(Utc::now()).as_str()],
+            )
+            .map(|_| ())
+            .map_err(e2s("save draft"))
+    }
+
+    pub fn load_draft(&self, problem_id: &str) -> Result<Option<String>, String> {
+        self.lock()
+            .query_row("SELECT code FROM drafts WHERE problem_id = ?1", [problem_id], |r| r.get(0))
+            .optional()
+            .map_err(e2s("load draft"))
+    }
+
+    /// Stored preferences, or the defaults when none are stored or the row is unreadable.
+    pub fn get_preferences(&self) -> Result<UserPreferences, String> {
+        let raw: Option<String> = self
+            .lock()
+            .query_row("SELECT prefs_json FROM user_preferences WHERE id = 1", [], |r| r.get(0))
+            .optional()
+            .map_err(e2s("preferences"))?;
+        Ok(raw.and_then(|j| serde_json::from_str::<UserPreferences>(&j).ok()).unwrap_or_default().clamped())
+    }
+
+    pub fn set_preferences(&self, prefs: UserPreferences) -> Result<UserPreferences, String> {
+        let prefs = prefs.clamped();
+        let json = serde_json::to_string(&prefs).map_err(|e| e.to_string())?;
+        self.lock()
+            .execute(
+                "INSERT OR REPLACE INTO user_preferences(id, prefs_json, updated_at) VALUES (1, ?1, ?2)",
+                [json.as_str(), iso(Utc::now()).as_str()],
+            )
+            .map_err(e2s("preferences"))?;
+        Ok(prefs)
     }
 
     // ── FSRS / skills / badges ──
@@ -512,6 +626,7 @@ pub mod tests {
             grade,
             skip_attempt: skip.is_some(),
             skill_id: skip.map(Into::into),
+            assisted: false,
             elapsed_ms: 1234,
             at,
             hidden_elo: 987.25,
@@ -541,7 +656,7 @@ pub mod tests {
         assert_eq!(db.rated_solves().unwrap().len(), 2);
         assert_eq!(db.solved_ids().unwrap().len(), 1);
         assert_eq!(db.solved_counts().unwrap()["loops"], 1); // distinct problems
-        assert_eq!(db.solves_by_mode().unwrap().build, 2);
+        assert_eq!(db.solves_by_mode().unwrap().build, 1); // rematches do not count again
         assert!(db.skipped_skills().unwrap().is_empty()); // a failed skip grants nothing
         assert_eq!(db.fsrs_cards().unwrap().len(), 2);
         assert_eq!(db.fsrs_card("p2").unwrap().unwrap().lapses, 1);
@@ -561,6 +676,69 @@ pub mod tests {
         assert_eq!(db.mark_synced(&[rows[0].local_id.clone(), "unknown".into()]).unwrap(), 1);
         assert_eq!(db.mark_synced(&[rows[0].local_id.clone()]).unwrap(), 0);
         assert_eq!(db.unsynced_count().unwrap(), 1);
+    }
+
+    #[test]
+    fn drafts_and_preferences_round_trip() {
+        use crate::contracts::ThemeMode;
+        let db = Db::open_in_memory();
+        assert_eq!(db.load_draft("p1").unwrap(), None);
+        db.save_draft("p1", "a").unwrap();
+        db.save_draft("p1", "é").unwrap();
+        assert_eq!(db.load_draft("p1").unwrap().as_deref(), Some("é"));
+        assert!(db.save_draft("p1", &"x".repeat(DRAFT_MAX_BYTES + 1)).is_err());
+        assert!(!db.has_passed_problem("p1").unwrap());
+        db.record_attempt(&attempt("p1", 900, Grade::Fail, None)).unwrap();
+        assert!(db.load_draft("p1").unwrap().is_some() && !db.has_passed_problem("p1").unwrap());
+        db.record_attempt(&attempt("p1", 900, Grade::Easy, None)).unwrap();
+        assert!(db.load_draft("p1").unwrap().is_none() && db.has_passed_problem("p1").unwrap());
+
+        assert_eq!(db.get_preferences().unwrap(), UserPreferences::default());
+        let saved = db
+            .set_preferences(UserPreferences { theme: ThemeMode::Light, split_percent: 5.0, ..Default::default() })
+            .unwrap();
+        assert_eq!((saved.theme, saved.split_percent), (ThemeMode::Light, 25.0));
+        assert_eq!(db.get_preferences().unwrap(), saved);
+        db.lock().execute("UPDATE user_preferences SET prefs_json = '{oops'", []).unwrap();
+        assert_eq!(db.get_preferences().unwrap(), UserPreferences::default());
+    }
+
+    #[test]
+    fn assisted_flag_reaches_rating_and_sync() {
+        let db = Db::open_in_memory();
+        db.record_attempt(&AttemptWrite { assisted: true, ..attempt("p1", 900, Grade::Easy, None) }).unwrap();
+        db.record_attempt(&attempt("p2", 900, Grade::Easy, None)).unwrap();
+        let find = |id: &str| db.rated_solves().unwrap().into_iter().find(|s| s.problem_id == id).unwrap().assisted;
+        assert!(find("p1") && !find("p2"));
+        assert_eq!(db.unsynced_solves().unwrap().iter().filter(|s| s.assisted).count(), 1);
+    }
+
+    #[test]
+    fn version_1_databases_are_upgraded_in_place() {
+        let conn = Connection::open_in_memory().unwrap();
+        let v1 = SCHEMA
+            .split("CREATE TABLE IF NOT EXISTS drafts")
+            .next()
+            .unwrap()
+            .replace(",\n  assisted     INTEGER NOT NULL DEFAULT 0 CHECK (assisted IN (0,1))", "");
+        assert!(!v1.contains("assisted"));
+        conn.execute_batch(&v1).unwrap();
+        conn.execute_batch(
+            "INSERT INTO local_solves VALUES('a','p1',900,'build','[]','1.0.0','x','easy',0,NULL,5,'2026-01-01T00:00:00.000Z',1);
+             INSERT INTO fsrs_cards VALUES('p1', 9e999, -2.0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 4, 1);
+             INSERT INTO fsrs_cards VALUES('p2', 3.5, 6.0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 2, 0);
+             PRAGMA user_version=1;",
+        )
+        .unwrap();
+        let db = Db::init(conn).unwrap();
+        let solves = db.rated_solves().unwrap();
+        assert!(solves.len() == 1 && !solves[0].assisted);
+        let fixed = db.fsrs_card("p1").unwrap().unwrap();
+        assert_eq!((fixed.stability, fixed.difficulty, fixed.reps), (1.0, 5.0, 4));
+        assert_eq!(db.fsrs_card("p2").unwrap().unwrap().stability, 3.5);
+        db.save_draft("p1", "x").unwrap();
+        let version: i64 = db.lock().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 2);
     }
 
     #[test]

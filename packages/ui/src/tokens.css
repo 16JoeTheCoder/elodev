@@ -1,7 +1,28 @@
-/* ELODEV SHARP COOL DARK TOKENS. Import once per app: @import "@elodev/ui/tokens.css"; */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
-
+/* ELODEV SHARP COOL THEME TOKENS (Obsidian Ice Dark + Paper Ink Light). Import once per app: @import "@elodev/ui/tokens.css"; */
 :root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --radius-sharp: 6px;
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+}
+
+:root,
+[data-theme="dark"] {
   --void: #04060a;
   --surface: #0a0f18;
   --card: #0a0f18;
@@ -26,27 +47,94 @@
   --text-muted: #94a3b8;
   --text-dim: #7c90ac;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-hover: #1d4ed8;
 
-  --radius-sharp: 6px;
-  --radius-control: 8px;
-  --radius-card: 10px;
-  --radius-pill: 999px;
+  --code-bg: #060911;
+  --chrome-bg: rgba(12, 12, 18, 0.85);
+  --scrim: rgba(0, 0, 0, 0.66);
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+  /* Shadow colours (offsets and blur stay with the rule that uses them). */
+  --shadow-pop: rgba(0, 0, 0, 0.85);
+  --shadow-drawer: rgba(0, 0, 0, 0.9);
+  --shadow-float: rgba(0, 0, 0, 0.8);
+  --shadow-control: rgba(0, 0, 0, 0.7);
 
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 120ms;
-  --dur-med: 240ms;
+  --specular: rgba(224, 242, 254, 0.04);
+  --specular-strong: rgba(255, 255, 255, 0.05);
+  --specular-line: rgba(56, 189, 248, 0.24);
+  --accent-ring: rgba(56, 189, 248, 0.12);
+  --beam-mid: rgba(6, 182, 212, 0.08);
+  --beam-top: rgba(59, 130, 246, 0.16);
+
+  --syn-keyword: #a6a9f7;
+  --syn-string: #51cba6;
+  --syn-number: #f59e0b;
+  --syn-comment: #7c90ac;
+  --syn-function: #83aef8;
+  --syn-type: #f7c574;
+  --syn-operator: #94a3b8;
+  --syn-variable: #f8fafc;
 
   color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --void: #f6f4ee;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --elevated: #eeebe3;
+  --hairline: rgba(30, 41, 59, 0.14);
+  --hairline-strong: rgba(30, 41, 59, 0.28);
+  --hairline-hover: rgba(3, 105, 161, 0.55);
+
+  --cobalt: #1d4ed8;
+  --cobalt-glow: rgba(29, 78, 216, 0.14);
+  --cyan: #0b6781;
+  --cyan-glow: rgba(8, 145, 178, 0.14);
+  --ice: #0c4a6e;
+  --violet: #4338ca;
+  --violet-glow: rgba(67, 56, 202, 0.1);
+  --pass: #046247;
+  --pass-glow: rgba(4, 120, 87, 0.1);
+  --warn: #834d00;
+  --fail: #b01a1a;
+
+  --text: #1b1f27;
+  --text-muted: #454d5f;
+  --text-dim: #565e70;
+
+  --btn-primary-bg: #2563eb;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-hover: #1d4ed8;
+
+  --code-bg: #f1eee6;
+  --chrome-bg: rgba(255, 255, 255, 0.85);
+  --scrim: rgba(27, 31, 39, 0.45);
+
+  --shadow-pop: rgba(30, 41, 59, 0.22);
+  --shadow-drawer: rgba(30, 41, 59, 0.28);
+  --shadow-float: rgba(30, 41, 59, 0.24);
+  --shadow-control: rgba(30, 41, 59, 0.18);
+
+  --specular: rgba(29, 78, 216, 0.03);
+  --specular-strong: rgba(255, 255, 255, 0.7);
+  --specular-line: rgba(29, 78, 216, 0.22);
+  --accent-ring: rgba(29, 78, 216, 0.14);
+  --beam-mid: rgba(8, 145, 178, 0.05);
+  --beam-top: rgba(29, 78, 216, 0.08);
+
+  --syn-keyword: #6d28d9;
+  --syn-string: #036346;
+  --syn-number: #834d00;
+  --syn-comment: #565e70;
+  --syn-function: #1d4ed8;
+  --syn-type: #7a4404;
+  --syn-operator: #454d5f;
+  --syn-variable: #1b1f27;
+
+  color-scheme: light;
 }
 
 *,
@@ -97,7 +185,7 @@ kbd,
 .bento-card {
   position: relative;
   background:
-    radial-gradient(120% 55% at 50% 0%, rgba(224, 242, 254, 0.04) 0%, rgba(224, 242, 254, 0) 62%),
+    radial-gradient(120% 55% at 50% 0%, var(--specular) 0%, transparent 62%),
     var(--surface);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
@@ -112,7 +200,7 @@ kbd,
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.24), transparent);
+  background: linear-gradient(90deg, transparent, var(--specular-line), transparent);
   pointer-events: none;
 }
 
@@ -132,8 +220,8 @@ kbd,
   height: 140%;
   transform: translateX(-50%);
   background:
-    radial-gradient(50% 45% at 50% 28%, var(--cobalt-glow) 0%, rgba(6, 182, 212, 0.08) 55%, transparent 78%),
-    linear-gradient(180deg, rgba(59, 130, 246, 0.16) 0%, rgba(6, 182, 212, 0) 70%);
+    radial-gradient(50% 45% at 50% 28%, var(--cobalt-glow) 0%, var(--beam-mid) 55%, transparent 78%),
+    linear-gradient(180deg, var(--beam-top) 0%, transparent 70%);
   filter: blur(28px);
   pointer-events: none;
 }
@@ -141,11 +229,11 @@ kbd,
 /* Cool indigo-cyan card accent (retains class name for Desktop compatibility). */
 .ambient-violet {
   box-shadow:
-    0 0 0 1px rgba(56, 189, 248, 0.12),
+    0 0 0 1px var(--accent-ring),
     0 24px 80px -24px var(--cobalt-glow);
   background:
     radial-gradient(85% 70% at 100% 100%, var(--cyan-glow) 0%, transparent 58%),
-    radial-gradient(120% 60% at 50% 0%, rgba(224, 242, 254, 0.04) 0%, transparent 60%),
+    radial-gradient(120% 60% at 50% 0%, var(--specular) 0%, transparent 60%),
     var(--surface);
 }
 

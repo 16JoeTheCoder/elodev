@@ -17,6 +17,6 @@
   "hints": [
     "In `parse_where`, split with `expr.split('=', 1)` so values containing `=` are preserved.",
     "When `args.numeric` is `True`, sort with `float(r.get(args.sort_col, 0))`.",
-    "Check `if args.limit is not None:` instead of `if args.limit:` so `--limit 0` returns an empty list."
+    "A limit of zero is a real request; distinguish it from no limit at all."
   ]
 }

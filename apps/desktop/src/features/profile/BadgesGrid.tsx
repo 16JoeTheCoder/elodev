@@ -1,32 +1,5 @@
-import type { CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import type { BadgeData, BadgeTier } from "@elodev/contracts";
-
-const STYLE_ID = "elodev-badges-grid-styles";
-const STYLES = `
-.bg { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--space-3) var(--space-2); }
-.bg__item { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; outline: none; border-radius: var(--radius-control); padding: 4px 2px; }
-.bg__item:focus-visible { box-shadow: 0 0 0 2px var(--cobalt); }
-.bg__medal { width: 56px; height: 56px; transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-med) var(--ease-out); }
-.bg__item:hover .bg__medal { transform: translateY(-2px); }
-.bg__item--locked .bg__medal { filter: grayscale(0.85) brightness(0.7); }
-.bg__item--earned .bg__medal { filter: drop-shadow(0 0 8px var(--bg-glow)); }
-.bg__label { font-size: 11px; line-height: 1.25; color: var(--text-muted); max-width: 84px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.bg__item--earned .bg__label { color: var(--text); }
-.bg__empty { color: var(--text-dim); font-size: 12.5px; margin: 0; }
-@media (prefers-reduced-motion: reduce) { .bg__item:hover .bg__medal { transform: none; } }
-`;
-
-function ensureStyles(): void {
-  if (typeof document === "undefined") return;
-  let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
-  if (!el) {
-    el = document.createElement("style");
-    el.id = STYLE_ID;
-    document.head.appendChild(el);
-  }
-  if (el.textContent !== STYLES) el.textContent = STYLES;
-}
-ensureStyles();
 
 /** Tier palette derived from tokens: bronze/silver/gold/cobalt. */
 const TIER: Record<BadgeTier, { base: string; light: string; glow: string; name: string }> = {
@@ -84,7 +57,8 @@ function formatDate(iso: string | null): string | null {
 function Medal({ badge }: { badge: BadgeData }) {
   const tier = TIER[badge.tier] ?? TIER.bronze;
   const progress = badge.earned ? 1 : Math.min(1, Math.max(0, Number.isFinite(badge.progress) ? badge.progress : 0));
-  const gradId = `bg-grad-${badge.id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+  // Unique per instance; useId's punctuation is not safe inside url(#…).
+  const gradId = `bg-grad-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
   const glyph = initials(badge.label);
   return (
     <svg className="bg__medal" viewBox="0 0 56 56" aria-hidden="true" focusable="false">
@@ -141,6 +115,8 @@ function Medal({ badge }: { badge: BadgeData }) {
 
 export default function BadgesGrid(props: { badges: BadgeData[] }) {
   const { badges } = props;
+  const [caption, setCaption] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   if (badges.length === 0) return <p className="bg__empty">No badges available yet.</p>;
 
   const sorted = [...badges].sort((a, b) => {
@@ -149,28 +125,45 @@ export default function BadgesGrid(props: { badges: BadgeData[] }) {
     return (b.earnedAt ?? "").localeCompare(a.earnedAt ?? "");
   });
 
+  // Earned ones and the next within reach; the rest on request.
+  const shown = all ? sorted : sorted.slice(0, badges.filter((b) => b.earned).length + 1);
+
   return (
-    <ul className="bg" aria-label={`Badges: ${badges.filter((b) => b.earned).length} of ${badges.length} earned`}>
-      {sorted.map((b) => {
-        const tier = TIER[b.tier] ?? TIER.bronze;
-        const pct = Math.round(Math.min(1, Math.max(0, b.progress)) * 100);
-        const date = formatDate(b.earnedAt);
-        const status = b.earned ? `Earned${date ? ` ${date}` : ""}` : `${pct}% progress`;
-        const tooltip = `${b.label} · ${tier.name}\n${b.description}\n${status}`;
-        return (
-          <li
-            key={b.id}
-            className={`bg__item ${b.earned ? "bg__item--earned" : "bg__item--locked"}`}
-            style={{ "--bg-glow": tier.glow } as CSSProperties}
-            title={tooltip}
-            tabIndex={0}
-            aria-label={`${b.label}, ${tier.name} badge. ${b.description}. ${status}.`}
-          >
-            <Medal badge={b} />
-            <span className="bg__label">{b.label}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="bg" aria-label={`Badges: ${badges.filter((b) => b.earned).length} of ${badges.length} earned`}>
+        {shown.map((b) => {
+          const tier = TIER[b.tier] ?? TIER.bronze;
+          const pct = Math.round(Math.min(1, Math.max(0, b.progress)) * 100);
+          const date = formatDate(b.earnedAt);
+          const status = b.earned ? `Earned${date ? ` ${date}` : ""}` : `${pct}% progress`;
+          const tooltip = `${b.label} · ${tier.name}. ${b.description} ${status}.`;
+          return (
+            <li
+              key={b.id}
+              className={`bg__item ${b.earned ? "bg__item--earned" : "bg__item--locked"}`}
+              style={{ "--bg-glow": tier.glow } as CSSProperties}
+              tabIndex={0}
+              onMouseEnter={() => setCaption(tooltip)}
+              onMouseLeave={() => setCaption(null)}
+              onFocus={() => setCaption(tooltip)}
+              onBlur={() => setCaption(null)}
+              aria-label={`${b.label}, ${tier.name} badge. ${b.description}. ${status}.`}
+            >
+              <Medal badge={b} />
+              <span className="bg__label">{b.label}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length < sorted.length && (
+        <button type="button" className="bg__all" onClick={() => setAll(true)}>
+          All {sorted.length} badges
+        </button>
+      )}
+      {/* Each item already carries this text in its aria-label. */}
+      <p className="bg__caption" aria-hidden="true">
+        {caption}
+      </p>
+    </>
   );
 }

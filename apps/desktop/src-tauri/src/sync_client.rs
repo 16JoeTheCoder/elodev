@@ -1,10 +1,10 @@
 //! Account claim (loopback + PKCE), token storage and solve sync.
 //!
 //! Everything works offline and anonymously until the user claims a profile. Tokens are
-//! kept in the OS keyring (Stronghold snapshot as fallback) and are never logged.
+//! kept in the OS keyring (in memory only when there is none) and are never logged.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -17,12 +17,12 @@ use tauri::{AppHandle, Emitter, Url};
 use tauri_plugin_opener::OpenerExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, Mutex, Semaphore};
 use tokio::time::timeout;
 
 use crate::contracts::{
-    AuthExchangeRequest, AuthExchangeResponse, ClaimProgressEvent, ClaimResult, ClaimStage, ClaimSyncRequest,
-    ClaimSyncResponse, AUTH_EXCHANGE_URL, CLAIM_MAX_ITEMS, CLAIM_PAGE_URL, EVENT_CLAIM_PROGRESS, PUBLIC_ORIGIN,
+    AuthExchangeRequest, AuthExchangeResponse, ClaimProgressEvent, ClaimResult, ClaimStage, ClaimSolveItem,
+    ClaimSyncRequest, ClaimSyncResponse, AUTH_EXCHANGE_URL, CLAIM_MAX_ITEMS, CLAIM_PAGE_URL, EVENT_CLAIM_PROGRESS, PUBLIC_ORIGIN,
     SYNC_CLAIM_URL,
 };
 use crate::db::{Db, KEY_CLAIMED_HANDLE};
@@ -31,6 +31,12 @@ const CALLBACK_WAIT: Duration = Duration::from_secs(5 * 60);
 const REQUEST_HEAD_LIMIT: usize = 8 * 1024;
 /// The server re-runs every submission before accepting it, so a full chunk takes a while.
 const CLAIM_TIMEOUT: Duration = Duration::from_secs(300);
+/// The server refuses bodies over 2 MB; this leaves room for the envelope.
+const CLAIM_CHUNK_BYTES: usize = 1_800_000;
+/// Loopback connections served at once; further ones wait in the OS backlog.
+const LOOPBACK_CONNECTIONS: usize = 8;
+const NOT_PERSISTED: &str =
+    "Your system has no keyring, so you stay signed in only until Elodev closes. Claim again after a restart to keep syncing.";
 const SESSION_EXPIRED: &str = "Your session expired. Claim your profile again to keep syncing.";
 
 // ───────────────────────────── HTTP helpers ─────────────────────────────
@@ -59,12 +65,17 @@ pub fn resolve_url(origin: &str, url: &str) -> String {
 }
 
 pub fn http_client() -> Result<reqwest::Client, String> {
+    http_client_with(reqwest::redirect::Policy::default())
+}
+
+pub fn http_client_with(redirects: reqwest::redirect::Policy) -> Result<reqwest::Client, String> {
     // Err only means a provider is already installed (the updater uses the same one).
     // ring is deprecated only for lacking post-quantum key exchange; aws-lc-rs would add a C build.
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
         .user_agent(concat!("Elodev-Desktop/", env!("CARGO_PKG_VERSION")))
+        .redirect(redirects)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
         .build()
@@ -100,87 +111,59 @@ async fn read_json<T: serde::de::DeserializeOwned>(res: reqwest::Response) -> Re
 
 const KEYRING_SERVICE: &str = "com.josefyang.elodev";
 const KEYRING_USER: &str = "session-token";
-const VAULT_CLIENT: &[u8] = b"elodev";
-const VAULT_KEY: &[u8] = b"session-token";
 
-/// Session-token storage: OS keyring first, Stronghold snapshot when no keyring exists.
+/// Session-token storage: the OS keyring, or this process's memory when no keyring works
+/// (a headless Linux box, for example). Nothing is ever written to disk in the clear.
 /// Calls block on OS services; async callers go through `spawn_blocking`.
 pub struct TokenStore {
-    vault_path: PathBuf,
-    salt_path: PathBuf,
-    vault_password: String,
+    memory: std::sync::Mutex<Option<String>>,
     use_keyring: bool,
 }
 
 impl TokenStore {
-    pub fn new(data_dir: PathBuf, device_id: String) -> Self {
-        Self {
-            vault_path: data_dir.join("elodev.hold"),
-            salt_path: data_dir.join("stronghold.salt"),
-            vault_password: device_id,
-            use_keyring: true,
+    pub fn new(data_dir: &Path) -> Self {
+        // Left by versions before 0.42.0, which kept a fallback copy on disk.
+        for old in ["elodev.hold", "stronghold.salt"] {
+            let _ = std::fs::remove_file(data_dir.join(old));
         }
+        Self { memory: std::sync::Mutex::default(), use_keyring: true }
     }
 
     fn entry(&self) -> Option<keyring::Entry> {
         self.use_keyring.then(|| keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER).ok()).flatten()
     }
 
-    pub fn save(&self, token: &str) -> Result<(), String> {
-        if let Some(entry) = self.entry() {
-            match entry.set_password(token) {
-                Ok(()) => {
-                    // A stale fallback copy would hold the token of an earlier claim.
-                    let _ = std::fs::remove_file(&self.vault_path);
-                    return Ok(());
-                }
-                Err(e) => log::warn!("OS keyring unavailable, using the encrypted vault: {e}"),
+    fn memory(&self) -> std::sync::MutexGuard<'_, Option<String>> {
+        self.memory.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Returns whether the token survives a restart.
+    pub fn save(&self, token: &str) -> bool {
+        let persisted = self.entry().is_some_and(|entry| match entry.set_password(token) {
+            Ok(()) => true,
+            Err(e) => {
+                log::warn!("OS keyring unavailable; staying signed in until Elodev closes: {e}");
+                // An older token must not come back after a restart.
+                let _ = entry.delete_credential();
+                false
             }
-        }
-        self.vault_write(token)
+        });
+        *self.memory() = (!persisted).then(|| token.to_string());
+        persisted
     }
 
     pub fn load(&self) -> Option<String> {
-        // The vault only exists when the keyring failed last time, so it is the newer copy.
-        if self.vault_path.exists() {
-            match self.vault_read() {
-                Ok(Some(t)) => return Some(t),
-                Ok(None) => {}
-                Err(e) => log::warn!("cannot read the encrypted vault: {e}"),
-            }
+        if let Some(t) = self.memory().clone() {
+            return Some(t);
         }
         self.entry()?.get_password().ok()
     }
 
     pub fn clear(&self) {
+        *self.memory() = None;
         if let Some(entry) = self.entry() {
             let _ = entry.delete_credential();
         }
-        let _ = std::fs::remove_file(&self.vault_path);
-    }
-
-    fn vault(&self) -> Result<tauri_plugin_stronghold::stronghold::Stronghold, String> {
-        let key = tauri_plugin_stronghold::kdf::KeyDerivation::argon2(&self.vault_password, &self.salt_path);
-        tauri_plugin_stronghold::stronghold::Stronghold::new(&self.vault_path, key).map_err(|e| e.to_string())
-    }
-
-    fn vault_write(&self, token: &str) -> Result<(), String> {
-        // Always a fresh snapshot: it holds exactly one value.
-        let _ = std::fs::remove_file(&self.vault_path);
-        let vault = self.vault()?;
-        let client = vault.create_client(VAULT_CLIENT).map_err(|e| e.to_string())?;
-        client
-            .store()
-            .insert(VAULT_KEY.to_vec(), token.as_bytes().to_vec(), None)
-            .map_err(|e| e.to_string())?;
-        vault.save().map_err(|e| e.to_string())
-    }
-
-    fn vault_read(&self) -> Result<Option<String>, String> {
-        let vault = self.vault()?;
-        let client = vault.load_client(VAULT_CLIENT).map_err(|e| e.to_string())?;
-        let raw = client.store().get(VAULT_KEY).map_err(|e| e.to_string())?;
-        Ok(raw.and_then(|b| String::from_utf8(b).ok()))
     }
 }
 
@@ -209,10 +192,19 @@ enum Callback {
     NotFound,
 }
 
-fn parse_callback(head: &str, expected_state: &str) -> Callback {
+fn parse_callback(head: &str, port: u16, expected_state: &str) -> Callback {
     let mut parts = head.lines().next().unwrap_or_default().split(' ');
     let (method, target) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
     if method != "GET" || !target.starts_with('/') {
+        return Callback::NotFound;
+    }
+    // Only the loopback names we handed out: a DNS-rebinding page arrives with its own host.
+    let mut hosts = head.lines().skip(1).take_while(|l| !l.is_empty()).filter_map(|l| {
+        let (name, value) = l.split_once(':')?;
+        name.eq_ignore_ascii_case("host").then(|| value.trim())
+    });
+    let host_ok = |h: &str| h == format!("127.0.0.1:{port}") || h.eq_ignore_ascii_case(&format!("localhost:{port}"));
+    if !hosts.next().is_some_and(host_ok) || hosts.next().is_some() {
         return Callback::NotFound;
     }
     let Ok(url) = Url::parse(&format!("http://127.0.0.1{target}")) else {
@@ -220,6 +212,9 @@ fn parse_callback(head: &str, expected_state: &str) -> Callback {
     };
     if url.path() != "/callback" {
         return Callback::NotFound;
+    }
+    if ["state", "code", "error"].iter().any(|key| url.query_pairs().filter(|(k, _)| k == key).count() > 1) {
+        return Callback::Invalid;
     }
     let get = |key: &str| url.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned());
     let state = get("state").unwrap_or_default();
@@ -260,12 +255,12 @@ async fn read_head(stream: &mut TcpStream) -> std::io::Result<String> {
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
-async fn handle_connection(mut stream: TcpStream, state: Arc<str>, tx: mpsc::Sender<Callback>) {
+async fn handle_connection(mut stream: TcpStream, port: u16, state: Arc<str>, tx: mpsc::Sender<Callback>) {
     // Browsers open speculative connections that never send anything.
     let Ok(Ok(head)) = timeout(Duration::from_secs(10), read_head(&mut stream)).await else {
         return;
     };
-    let callback = parse_callback(&head, &state);
+    let callback = parse_callback(&head, port, &state);
     let (status, page) = match &callback {
         Callback::Code(_) => ("200 OK", callback_page("Return to Elodev", "You can close this tab.")),
         Callback::Denied => (
@@ -284,8 +279,11 @@ async fn handle_connection(mut stream: TcpStream, state: Arc<str>, tx: mpsc::Sen
          Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\nConnection: close\r\n\r\n{page}",
         page.len()
     );
-    let _ = stream.write_all(response.as_bytes()).await;
-    let _ = stream.shutdown().await;
+    let _ = timeout(Duration::from_secs(5), async {
+        stream.write_all(response.as_bytes()).await?;
+        stream.shutdown().await
+    })
+    .await;
     if matches!(callback, Callback::Code(_) | Callback::Denied) {
         let _ = tx.send(callback).await;
     }
@@ -294,12 +292,24 @@ async fn handle_connection(mut stream: TcpStream, state: Arc<str>, tx: mpsc::Sen
 /// Serves the loopback listener until a callback carrying the right state arrives.
 async fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, String> {
     let state: Arc<str> = Arc::from(state);
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let slots = Arc::new(Semaphore::new(LOOPBACK_CONNECTIONS));
     let (tx, mut rx) = mpsc::channel(1);
+    let accept = || async {
+        let slot = slots.clone().acquire_owned().await.expect("the semaphore is never closed");
+        listener.accept().await.map(|(stream, _)| (stream, slot))
+    };
     let serve = async {
         loop {
             tokio::select! {
-                accepted = listener.accept() => match accepted {
-                    Ok((stream, _)) => { tokio::spawn(handle_connection(stream, state.clone(), tx.clone())); }
+                accepted = accept() => match accepted {
+                    Ok((stream, slot)) => {
+                        let (state, tx) = (state.clone(), tx.clone());
+                        tokio::spawn(async move {
+                            handle_connection(stream, port, state, tx).await;
+                            drop(slot);
+                        });
+                    }
                     Err(e) => return Err(format!("the local callback listener failed: {e}")),
                 },
                 Some(cb) = rx.recv() => return match cb {
@@ -350,8 +360,9 @@ impl SyncClient {
         &self.origin
     }
 
-    /// Swaps the one-time loopback code for a session token and stores it.
-    async fn exchange(&self, db: &Db, code: String, verifier: String) -> Result<String, String> {
+    /// Swaps the one-time loopback code for a session token and stores it. Returns the handle
+    /// and whether the session survives a restart.
+    async fn exchange(&self, db: &Db, code: String, verifier: String) -> Result<(String, bool), String> {
         let res = self
             .http
             .post(resolve_url(&self.origin, AUTH_EXCHANGE_URL))
@@ -362,9 +373,9 @@ impl SyncClient {
         let AuthExchangeResponse { session_token, user, .. } = read_json(res).await?;
         let _session = self.session.lock().await;
         let store = self.tokens.clone();
-        blocking(move || store.save(&session_token)).await??;
+        let persisted = blocking(move || store.save(&session_token)).await?;
         db.set_setting(KEY_CLAIMED_HANDLE, &user.handle)?;
-        Ok(user.handle)
+        Ok((user.handle, persisted))
     }
 
     async fn session_token(&self) -> Result<Option<String>, String> {
@@ -380,14 +391,21 @@ impl SyncClient {
         let mut pending = db.unsynced_solves()?;
         pending.retain(|s| !session.rejected.contains(&s.local_id));
         let (device_id, placement_elo) = (db.device_id()?, db.placement_elo()?);
-        let (mut accepted, mut rejected) = (0, 0);
+        let (mut accepted, mut rejected, mut waits) = (0, 0, 0);
         if pending.is_empty() {
             return Ok((accepted, rejected));
         }
         let token = self.session_token().await?.ok_or(SESSION_EXPIRED)?;
-        for chunk in pending.chunks(CLAIM_MAX_ITEMS) {
-            let body = ClaimSyncRequest { device_id: device_id.clone(), placement_elo, items: chunk.to_vec() };
-            let res = self.post_claim(&token, &body).await?;
+        for items in claim_chunks(pending) {
+            let body = ClaimSyncRequest { device_id: device_id.clone(), placement_elo, items };
+            let mut res = self.post_claim(&token, &body).await?;
+            // The user is watching a claim, so it waits out the rate limit. A background sync
+            // leaves the rest for the next one.
+            while retry_rejected && res.status() == StatusCode::TOO_MANY_REQUESTS && waits < 20 {
+                waits += 1;
+                tokio::time::sleep(retry_after(&res)).await;
+                res = self.post_claim(&token, &body).await?;
+            }
             if res.status() == StatusCode::UNAUTHORIZED {
                 let store = self.tokens.clone();
                 blocking(move || store.clear()).await?;
@@ -445,14 +463,14 @@ impl SyncClient {
         let code = wait_for_code(listener, &state).await?;
 
         progress(app, ClaimStage::Exchanging, None);
-        let handle = self.exchange(db, code, verifier).await?;
+        let (handle, persisted) = self.exchange(db, code, verifier).await?;
 
         progress(app, ClaimStage::Syncing, None);
         let (synced_count, rejected_count) = {
             let mut session = self.session.lock().await;
             self.push(db, &mut session, true).await?
         };
-        progress(app, ClaimStage::Done, None);
+        progress(app, ClaimStage::Done, (!persisted).then(|| NOT_PERSISTED.to_string()));
         Ok(ClaimResult {
             profile_url: format!("{PUBLIC_ORIGIN}/u/{handle}"),
             handle,
@@ -460,6 +478,31 @@ impl SyncClient {
             rejected_count,
         })
     }
+}
+
+/// Splits solves so that no request exceeds the server's item or byte limit.
+fn claim_chunks(pending: Vec<ClaimSolveItem>) -> Vec<Vec<ClaimSolveItem>> {
+    let mut chunks: Vec<Vec<ClaimSolveItem>> = Vec::new();
+    let mut bytes = 0;
+    for item in pending {
+        let size = serde_json::to_vec(&item).map_or(0, |v| v.len() + 1);
+        match chunks.last_mut() {
+            Some(c) if c.len() < CLAIM_MAX_ITEMS && bytes + size <= CLAIM_CHUNK_BYTES => {
+                c.push(item);
+                bytes += size;
+            }
+            _ => {
+                chunks.push(vec![item]);
+                bytes = size;
+            }
+        }
+    }
+    chunks
+}
+
+fn retry_after(res: &reqwest::Response) -> Duration {
+    let secs = res.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse().ok());
+    Duration::from_secs(secs.unwrap_or(2u64).clamp(1, 60))
 }
 
 /// Verifier failures that are not a verdict on the code.
@@ -568,13 +611,9 @@ pub mod tests {
         origin
     }
 
-    /// Vault-only store, so tests never touch the developer's real OS keyring.
-    fn token_store() -> (TokenStore, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("elodev-tok-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let mut store = TokenStore::new(dir.clone(), "device".into());
-        store.use_keyring = false;
-        (store, dir)
+    /// Memory-only store, so tests never touch the developer's real OS keyring.
+    pub fn token_store() -> TokenStore {
+        TokenStore { memory: std::sync::Mutex::default(), use_keyring: false }
     }
 
     #[test]
@@ -589,7 +628,7 @@ pub mod tests {
 
     #[test]
     fn callback_parsing_requires_the_exact_state() {
-        let get = |t: &str| parse_callback(&format!("GET {t} HTTP/1.1\r\nHost: x\r\n\r\n"), "s-1");
+        let get = |t: &str| parse_callback(&format!("GET {t} HTTP/1.1\r\nHost: 127.0.0.1:5000\r\n\r\n"), 5000, "s-1");
         assert_eq!(get("/callback?code=a%2Bb&state=s-1"), Callback::Code("a+b".into()));
         assert_eq!(get("/callback?code=a&state=s-2"), Callback::Invalid);
         assert_eq!(get("/callback?code=a"), Callback::Invalid);
@@ -597,8 +636,17 @@ pub mod tests {
         assert_eq!(get("/callback?error=access_denied&state=s-1"), Callback::Denied);
         assert_eq!(get("/callback?error=server_error&state=s-1"), Callback::Denied);
         assert_eq!(get("/favicon.ico"), Callback::NotFound);
-        assert_eq!(parse_callback("POST /callback?code=a&state=s-1 HTTP/1.1", "s-1"), Callback::NotFound);
-        assert_eq!(parse_callback("", "s-1"), Callback::NotFound);
+        assert_eq!(parse_callback("POST /callback?code=a&state=s-1 HTTP/1.1", 5000, "s-1"), Callback::NotFound);
+        assert_eq!(parse_callback("", 5000, "s-1"), Callback::NotFound);
+        for twice in ["state=s-1&state=s-1&code=a", "code=a&code=b&state=s-1", "error=a&error=b&state=s-1"] {
+            assert_eq!(get(&format!("/callback?{twice}")), Callback::Invalid, "{twice}");
+        }
+        let host = |h: &str| parse_callback(&format!("GET /callback?code=a&state=s-1 HTTP/1.1\r\n{h}\r\n"), 5000, "s-1");
+        assert_eq!(host("host: LocalHost:5000\r\n"), Callback::Code("a".into()));
+        for bad in ["", "Host: evil.test:5000\r\n", "Host: 127.0.0.1:5001\r\n", "Host: 127.0.0.1\r\n",
+                    "Host: 127.0.0.1:5000\r\nHost: evil.test\r\n", "\r\nHost: 127.0.0.1:5000\r\n"] {
+            assert_eq!(host(bad), Callback::NotFound, "{bad:?}");
+        }
     }
 
     #[test]
@@ -619,7 +667,7 @@ pub mod tests {
         let _idle = TcpStream::connect(addr).await.unwrap();
         let send = |target: &'static str| async move {
             let mut s = TcpStream::connect(addr).await.unwrap();
-            s.write_all(format!("GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes()).await.unwrap();
+            s.write_all(format!("GET {target} HTTP/1.1\r\nHost: {addr}\r\n\r\n").as_bytes()).await.unwrap();
             let mut out = String::new();
             s.read_to_string(&mut out).await.unwrap();
             out
@@ -631,15 +679,65 @@ pub mod tests {
     }
 
     #[test]
-    fn vault_round_trip() {
-        let (store, dir) = token_store();
+    fn tokens_fall_back_to_memory_and_old_vaults_are_removed() {
+        let store = token_store();
         assert_eq!(store.load(), None);
-        store.save("first").unwrap();
-        store.save("second").unwrap();
+        assert!(!store.save("first") && !store.save("second"));
         assert_eq!(store.load().as_deref(), Some("second"));
         store.clear();
         assert_eq!(store.load(), None);
+
+        let dir = std::env::temp_dir().join(format!("elodev-tok-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("elodev.hold"), "x").unwrap();
+        TokenStore::new(&dir);
+        assert!(!dir.join("elodev.hold").exists());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn claims_are_split_by_count_and_bytes() {
+        let item = |code: String| ClaimSolveItem {
+            local_id: "l".into(),
+            problem_id: "p".into(),
+            pack_version: "1.0.1".into(),
+            code,
+            grade: Grade::Easy,
+            skip_attempt: false,
+            skill_id: None,
+            elapsed_ms: 1,
+            solved_at: "2026-01-01T00:00:00.000Z".into(),
+            assisted: false,
+        };
+        let sizes = |v: Vec<ClaimSolveItem>| claim_chunks(v).iter().map(Vec::len).collect::<Vec<_>>();
+        assert!(sizes(vec![]).is_empty());
+        assert_eq!(sizes(vec![item("x".into()); CLAIM_MAX_ITEMS + 1]), [CLAIM_MAX_ITEMS, 1]);
+        // Newlines double in JSON, so the encoded size decides.
+        assert_eq!(sizes(vec![item("\n".repeat(250_000)); 7]), [3, 3, 1]);
+    }
+
+    #[tokio::test]
+    async fn a_claim_waits_out_the_rate_limit_but_a_background_sync_does_not() {
+        let db = Db::open_in_memory();
+        db.record_attempt(&attempt("p1", 900, Grade::Easy, None)).unwrap();
+        db.set_setting(KEY_CLAIMED_HANDLE, "ada").unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = calls.clone();
+        let origin = serve(move |req| {
+            if seen.fetch_add(1, Ordering::SeqCst) < 2 {
+                return json_response(429, r#"{"error":"rate_limited"}"#);
+            }
+            let b: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+            let body = serde_json::json!({ "accepted": [b["items"][0]["localId"]], "rejected": [], "profile": {} });
+            json_response(200, &body.to_string())
+        })
+        .await;
+        let store = token_store();
+        store.save("s1");
+        let client = SyncClient::new(http_client_for_tests(), &origin, store);
+        assert!(client.background_sync(&db).await.unwrap_err().contains("rate_limited"));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(client.push(&db, &mut *client.session.lock().await, true).await.unwrap(), (1, 0));
     }
 
     #[tokio::test]
@@ -670,13 +768,13 @@ pub mod tests {
             _ => json_response(401, r#"{"error":"unauthorized"}"#),
         })
         .await;
-        let (store, dir) = token_store();
+        let store = token_store();
         let client = SyncClient::new(http_client_for_tests(), &origin, store);
 
         client.background_sync(&db).await.unwrap(); // anonymous: nothing happens
         assert_eq!(claims.load(Ordering::SeqCst), 0);
 
-        assert_eq!(client.exchange(&db, "c".into(), "v".into()).await.unwrap(), "ada");
+        assert_eq!(client.exchange(&db, "c".into(), "v".into()).await.unwrap(), ("ada".into(), false));
         assert_eq!(db.get_setting(KEY_CLAIMED_HANDLE).unwrap().as_deref(), Some("ada"));
         let counts = client.push(&db, &mut *client.session.lock().await, true).await.unwrap();
         assert_eq!(counts, (1, 1));
@@ -687,7 +785,6 @@ pub mod tests {
 
         client.background_sync(&db).await.unwrap(); // the refused row is not resent
         assert_eq!(claims.load(Ordering::SeqCst), 1);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]
@@ -710,13 +807,12 @@ pub mod tests {
             json_response(200, &body.to_string())
         })
         .await;
-        let (store, dir) = token_store();
+        let store = token_store();
         let client = SyncClient::new(http_client_for_tests(), &origin, store);
         client.exchange(&db, "c".into(), "v".into()).await.unwrap();
         assert_eq!(client.push(&db, &mut *client.session.lock().await, true).await.unwrap(), (0, 0));
         assert_eq!(client.background_sync(&db).await.unwrap(), 1);
         assert_eq!(db.unsynced_count().unwrap(), 0);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]
@@ -725,20 +821,18 @@ pub mod tests {
         db.record_attempt(&attempt("p1", 900, Grade::Easy, None)).unwrap();
         db.set_setting(KEY_CLAIMED_HANDLE, "ada").unwrap();
 
-        let (store, dir) = token_store();
-        store.save("s1").unwrap();
+        let store = token_store();
+        store.save("s1");
         let offline = SyncClient::new(http_client_for_tests(), "http://127.0.0.1:1", store);
         assert!(offline.background_sync(&db).await.is_err());
         assert_eq!(offline.tokens.load().as_deref(), Some("s1"));
-        std::fs::remove_dir_all(dir).unwrap();
 
         let origin = serve(|_| json_response(401, "{}")).await;
-        let (store, dir) = token_store();
-        store.save("s1").unwrap();
+        let store = token_store();
+        store.save("s1");
         let revoked = SyncClient::new(http_client_for_tests(), &origin, store);
         assert_eq!(revoked.background_sync(&db).await.unwrap_err(), SESSION_EXPIRED);
         assert_eq!(revoked.tokens.load(), None);
         assert_eq!(db.unsynced_count().unwrap(), 1);
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

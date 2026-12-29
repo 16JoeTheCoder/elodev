@@ -110,7 +110,7 @@ export default function HeroShaderCanvas() {
         const nextRenderer = new WebGPURenderer({
           antialias: true,
           alpha: true,
-          powerPreference: "high-performance",
+          powerPreference: "low-power",
         });
         renderer = nextRenderer;
         nextRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));

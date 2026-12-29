@@ -18,6 +18,6 @@
   "hints": [
     "Sort `nums` first so pruning with minimum/maximum possible k-sums is straightforward.",
     "When `tolerance > 0`, a target range `[target - tolerance, target + tolerance]` replaces exact equality in the 2-sum base case.",
-    "Skip duplicate choices at each recursion depth (`if i > start and arr[i] == arr[i - 1]: continue`) to avoid duplicate tuples."
+    "Sorted input puts equal values next to each other; at any one depth of the recursion, try each distinct value only once."
   ]
 }

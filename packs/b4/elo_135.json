@@ -16,7 +16,7 @@
   "tests_py": "import pytest\nfrom solution import merge_sorted_streams\n\n\ndef test_unorderable_dicts_with_key_ties():\n    s1 = [{\"ts\": 1, \"v\": \"a\"}, {\"ts\": 3, \"v\": \"c\"}]\n    s2 = [{\"ts\": 1, \"v\": \"b\"}, {\"ts\": 2, \"v\": \"d\"}]\n    res = list(merge_sorted_streams(s1, s2, key=lambda d: d[\"ts\"]))\n    assert [r[\"v\"] for r in res] == [\"a\", \"b\", \"d\", \"c\"]\n\n\ndef test_dedupe_with_none_and_falsy_keys():\n    s1 = [0, 0, 2]\n    s2 = [0, 1, 2]\n    assert list(merge_sorted_streams(s1, s2, dedupe=True)) == [0, 1, 2]\n\n    s3 = [{\"k\": None, \"id\": 1}, {\"k\": None, \"id\": 2}]\n    res = list(merge_sorted_streams(s3, key=lambda d: d[\"k\"], dedupe=True))\n    assert len(res) == 1\n    assert res[0][\"id\"] == 1\n\n\ndef test_empty_and_none_items_in_stream():\n    s1 = []\n    s2 = [None, None]\n    res = list(merge_sorted_streams(s1, s2, key=lambda x: 0))\n    assert res == [None, None]\n    assert list(merge_sorted_streams()) == []\n",
   "hints": [
     "Include `(stream_idx, seq)` tie-breaker integers before `item` in each heap tuple so Python never compares unorderable items like dicts.",
-    "Use a unique `_SENTINEL = object()` instead of `None` as the default for `next(it, _SENTINEL)` so `None` items in streams aren't dropped.",
+    "`None` can be a real item in a stream, so detect exhaustion with a marker object that no stream could ever contain.",
     "Track a boolean `has_last` flag instead of initializing `last_key = None` so a first key of `None` is not falsely skipped when `dedupe=True`."
   ]
 }

@@ -3,38 +3,6 @@ import { Link, useParams } from "react-router";
 import { API, PUBLIC_ORIGIN, type PublicProfileData } from "@elodev/contracts";
 import { SkillTreeCanvas } from "@elodev/ui";
 
-const CSS = `
-.pp { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--space-4); }
-.pp > * { min-width: 0; }
-.pp-wide { grid-column: 1 / -1; }
-.pp h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere; }
-.pp h2 { margin: 0 0 var(--space-4); font-size: 18px; letter-spacing: -0.02em; }
-.pp-head { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
-.pp-avatar { width: 80px; height: 80px; border-radius: var(--radius-card); object-fit: cover; border: 1px solid var(--hairline-strong); background: var(--elevated);
-  display: grid; place-items: center; font: 700 30px var(--font-mono); color: var(--cyan); flex: none; }
-.pp-id { flex: 1 1 220px; min-width: 0; }
-.pp-id p { margin: var(--space-1) 0 0; color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; }
-.pp-rating { text-align: right; }
-.pp-rating strong { display: block; font: 700 60px/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.05em; color: var(--ice); }
-.pp-facts { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-4); }
-.pp-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
-.pp-badge { padding: var(--space-3); }
-.pp-badge[data-earned="false"] { opacity: 0.62; }
-.pp-badge[data-earned="true"] { border-color: var(--tier); }
-.pp-badge b { display: block; } .pp-badge span { font-size: 12px; color: var(--text-muted); }
-.pp-badge progress { width: 100%; height: 4px; accent-color: var(--cobalt); display: block; margin-top: var(--space-2); }
-.pp-solves { list-style: none; margin: 0; padding: 0; }
-.pp-solves li { display: flex; justify-content: space-between; gap: var(--space-3); padding: 10px 0; border-top: 1px solid var(--hairline); }
-.pp-solves li:first-child { border-top: 0; padding-top: 0; }
-.pp-solves small { display: block; color: var(--text-dim); }
-.pp-embed { display: grid; gap: var(--space-3); justify-items: start; }
-.pp-embed img { max-width: 100%; height: auto; }
-.pp-embed code { display: block; width: 100%; padding: var(--space-3); font-size: 12px; overflow-wrap: anywhere; color: var(--text-muted); }
-.pp-btn { min-height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-sharp); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out); }
-.pp-btn:hover { border-color: var(--hairline-hover); color: var(--ice); }
-@media (max-width: 860px) { .pp { grid-template-columns: 1fr; } .pp-rating { text-align: left; } }
-`;
-
 const TIER_COLOR = { bronze: "var(--warn)", silver: "var(--text-muted)", gold: "var(--warn)", cobalt: "var(--cobalt)" } as const;
 
 type State = { kind: "loading" } | { kind: "missing" } | { kind: "error" } | { kind: "ready"; profile: PublicProfileData };
@@ -64,7 +32,6 @@ export default function PublicProfile() {
   if (state.kind !== "ready") {
     return (
       <div className="pp">
-        <style>{CSS}</style>
         <section className="bento-card pp-wide" aria-busy={state.kind === "loading"}>
           {state.kind === "loading" && <p className="text-muted">Loading @{handle}…</p>}
           {state.kind === "missing" && (
@@ -93,7 +60,6 @@ export default function PublicProfile() {
 
   return (
     <div className="pp">
-      <style>{CSS}</style>
       <header className="bento-card cobalt-beam pp-wide">
         <div className="pp-head">
           {p.avatarUrl ? (

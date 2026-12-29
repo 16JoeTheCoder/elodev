@@ -12,9 +12,11 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::contracts::{AppUpdateInfo, AppUpdateKind, EVENT_APP_UPDATE};
+use crate::sync_client::describe_http_error;
 
 const RELEASE_PAGE: &str = "https://github.com/16JoeTheCoder/elodev/releases/latest";
 const LATEST_JSON: &str = "https://github.com/16JoeTheCoder/elodev/releases/latest/download/latest.json";
+const DOWNLOADS: &str = "https://github.com/16JoeTheCoder/elodev/releases/download";
 /// Gives the webview time to register its listener.
 const STARTUP_DELAY: Duration = Duration::from_secs(5);
 
@@ -41,19 +43,38 @@ fn is_newer(candidate: &str, current: &str) -> bool {
     matches!((version_key(candidate), version_key(current)), (Some(a), Some(b)) if a > b)
 }
 
-async fn check(app: &AppHandle, http: &reqwest::Client) -> Result<Option<AppUpdateInfo>, String> {
+/// Download URL of the .deb the release workflow attaches; None for a version that is not plain semver.
+fn deb_url(version: &str) -> Option<String> {
+    let v = version.trim().trim_start_matches('v');
+    version_key(v)?;
+    let plain = v.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'));
+    plain.then(|| format!("{DOWNLOADS}/v{v}/Elodev_{v}_amd64.deb"))
+}
+
+/// Asks once whether a newer version exists. Used at startup and by cmd_check_update.
+pub async fn check_now(app: &AppHandle, http: &reqwest::Client) -> Result<Option<AppUpdateInfo>, String> {
     if is_deb_install() {
         let latest: LatestRelease = http
             .get(LATEST_JSON)
             .send()
             .await
             .and_then(|r| r.error_for_status())
-            .map_err(|e| e.to_string())?
+            .map_err(describe_http_error)?
             .json()
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(describe_http_error)?;
         let current = app.package_info().version.to_string();
-        return Ok(is_newer(&latest.version, &current).then(|| AppUpdateInfo {
+        if !is_newer(&latest.version, &current) {
+            return Ok(None);
+        }
+        // A Windows-only release has nothing to offer here.
+        let Some(url) = deb_url(&latest.version) else { return Ok(None) };
+        let asset = http.head(url).send().await.map_err(describe_http_error)?;
+        if asset.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        asset.error_for_status().map_err(describe_http_error)?;
+        return Ok(Some(AppUpdateInfo {
             version: latest.version,
             notes: latest.notes,
             kind: AppUpdateKind::ManualDeb,
@@ -78,7 +99,7 @@ async fn check(app: &AppHandle, http: &reqwest::Client) -> Result<Option<AppUpda
 pub fn spawn_startup_check(app: AppHandle, http: reqwest::Client) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(STARTUP_DELAY).await;
-        match check(&app, &http).await {
+        match check_now(&app, &http).await {
             Ok(Some(info)) => {
                 if let Err(e) = app.emit(EVENT_APP_UPDATE, info) {
                     log::debug!("could not emit {EVENT_APP_UPDATE}: {e}");
@@ -93,6 +114,16 @@ pub fn spawn_startup_check(app: AppHandle, http: reqwest::Client) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deb_urls_match_the_release_assets() {
+        assert_eq!(
+            deb_url("v0.42.0").unwrap(),
+            "https://github.com/16JoeTheCoder/elodev/releases/download/v0.42.0/Elodev_0.42.0_amd64.deb"
+        );
+        assert_eq!(deb_url("1.2.3-../../x"), None);
+        assert_eq!(deb_url("garbage"), None);
+    }
 
     #[test]
     fn version_ordering() {

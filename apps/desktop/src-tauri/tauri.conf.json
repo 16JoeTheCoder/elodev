@@ -1,11 +1,11 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Elodev",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "identifier": "com.josefyang.elodev",
   "build": {
     "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "node src-tauri/scripts/fetch_libsodium.mjs && node src-tauri/scripts/fetch_python.mjs && node src-tauri/scripts/stage_root_pack.mjs && pnpm build",
+    "beforeBuildCommand": "node src-tauri/scripts/fetch_python.mjs && node src-tauri/scripts/stage_root_pack.mjs && pnpm build",
     "devUrl": "http://localhost:1420",
     "frontendDist": "../dist"
   },
@@ -29,8 +29,8 @@
       "csp": {
         "default-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost http://127.0.0.1:11434 http://localhost:11434",
-        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src": "'self' https://fonts.gstatic.com",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
         "img-src": "'self' data:"
       }
     }

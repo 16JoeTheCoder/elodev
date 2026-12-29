@@ -2,18 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { API, type LoopbackClaimParams, type OAuthProvider } from "@elodev/contracts";
 
-const CSS = `
-.cl { max-width: 520px; margin: var(--space-6) auto 0; }
-.cl h1 { margin: 0 0 var(--space-2); font-size: 30px; line-height: 1.15; letter-spacing: -0.03em; }
-.cl p { margin: 0 0 var(--space-4); color: var(--text-muted); }
-.cl-stack { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
-.cl-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 var(--space-4); border-radius: var(--radius-sharp); border: 1px solid var(--hairline-strong); background: var(--void); color: var(--text); font: 600 15px var(--font-sans); text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.cl-btn:hover { border-color: var(--hairline-hover); background: var(--elevated); color: var(--ice); }
-.cl-link { border: 0; padding: 0; background: none; color: var(--cyan); font: 500 14px var(--font-sans); cursor: pointer; }
-.cl p.cl-err { color: var(--fail); }
-.cl p.cl-note { margin: 0; font-size: 14px; }
-`;
-
 type Query = { kind: "desktop"; params: LoopbackClaimParams } | { kind: "broken" } | { kind: "web" };
 
 function readQuery(): Query {
@@ -64,11 +52,21 @@ function ProviderLinks({ params }: { params: LoopbackClaimParams | null }) {
 
 function SignOut() {
   const [label, setLabel] = useState("Sign out of this browser");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const signOut = async () => {
+    setBusy(true);
+    setFailed(false);
     const ok = await fetch(API.authLogout, { method: "POST" }).then((r) => r.ok, () => false);
+    setBusy(false);
+    setFailed(!ok);
     setLabel(ok ? "Signed out" : "Couldn’t sign out. Try again");
   };
-  return <button type="button" className="cl-link" aria-live="polite" onClick={() => void signOut()}>{label}</button>;
+  return (
+    <button type="button" className={`cl-link${failed ? " cl-link--error" : ""}`} aria-live="polite" disabled={busy} onClick={() => void signOut()}>
+      {busy ? "Signing out…" : label}
+    </button>
+  );
 }
 
 export default function ClaimSync() {
@@ -77,7 +75,6 @@ export default function ClaimSync() {
 
   return (
     <div className="cl">
-      <style>{CSS}</style>
       <section className={`bento-card${query.kind === "desktop" ? " cobalt-beam" : ""}`}>
         {query.kind === "desktop" && (
           <>

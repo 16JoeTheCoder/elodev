@@ -6,7 +6,7 @@
  * site-packages and asserts they import.
  *
  * Idempotent: exits early when the interpreter already exists and
- * `import jedi, pytest` succeeds.
+ * the pinned jedi + pytest versions import.
  *
  * Env:
  *   TAURI_ENV_TARGET_TRIPLE  target triple (set by the Tauri CLI); host triple otherwise
@@ -25,9 +25,14 @@ import { fileURLToPath } from "node:url";
 const SRC_TAURI = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const RESOURCES = join(SRC_TAURI, "resources");
 const PYTHON_DIR = join(RESOURCES, "python");
-const RELEASE_API = "https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest";
+// Bump these together; the release tag decides which CPython 3.12 patch version ships.
+const RELEASE_TAG = "20261215";
+const RELEASE_API = `https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/${RELEASE_TAG}`;
 const PY_MINOR = "3.12";
-const PACKAGES = ["jedi", "pytest"];
+const PINS = { jedi: "0.20.2", pytest: "9.2.0" };
+const PACKAGES = Object.entries(PINS).map(([name, version]) => `${name}==${version}`);
+// Fails unless the runtime holds the pinned versions, so a stale staged runtime is replaced.
+const PIN_CHECK = `import jedi, pytest; assert (jedi.__version__, pytest.__version__) == ("${PINS.jedi}", "${PINS.pytest}")`;
 
 function fail(msg) {
   console.error(`[fetch_python] ERROR: ${msg}`);
@@ -64,7 +69,7 @@ function run(cmd, args, opts = {}) {
 function runtimeWorks() {
   if (!existsSync(pythonExe)) return false;
   if (!canExecute) return true; // cross-target build: presence is all we can check
-  return run(pythonExe, ["-I", "-c", "import jedi, pytest"], { quiet: true }).ok;
+  return run(pythonExe, ["-I", "-c", PIN_CHECK], { quiet: true }).ok;
 }
 
 function systemTar() {
@@ -138,12 +143,12 @@ async function download(url, dest, attempts = 4) {
 
 async function main() {
   if (process.env.ELODEV_PYTHON_FORCE !== "1" && runtimeWorks()) {
-    log(`runtime already present for ${triple} (${pythonExe}); jedi + pytest import OK — skipping`);
+    log(`runtime already present for ${triple} (${pythonExe}); pinned jedi + pytest import OK — skipping`);
     return;
   }
   mkdirSync(RESOURCES, { recursive: true });
 
-  log(`resolving latest python-build-standalone release for ${triple}`);
+  log(`resolving python-build-standalone ${RELEASE_TAG} for ${triple}`);
   const release = await githubJson(RELEASE_API);
   const asset = pickAsset(release);
   const sha = await expectedSha256(release, asset);

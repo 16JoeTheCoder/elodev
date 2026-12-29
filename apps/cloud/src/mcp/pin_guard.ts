@@ -62,12 +62,22 @@ export async function setPin(env: Env, pin: string): Promise<PinStatus> {
   return getPinStatus(env);
 }
 
+/** Throws Error("pin_not_configured") when arming before any PIN was set. */
 export async function setPinEnabled(env: Env, enabled: boolean): Promise<PinStatus> {
+  if (enabled) {
+    const armed = await env.DB.prepare(
+      "UPDATE admin_settings SET pin_enabled = 1, updated_at = ?2 WHERE key = ?1 AND pin_hash IS NOT NULL AND pin_salt IS NOT NULL",
+    )
+      .bind(SETTINGS_KEY, Date.now())
+      .run();
+    if ((armed.meta.changes ?? 0) !== 1) throw new Error("pin_not_configured");
+    return getPinStatus(env);
+  }
   await env.DB.prepare(
-    `INSERT INTO admin_settings (key, pin_hash, pin_salt, pin_enabled, updated_at) VALUES (?1, NULL, NULL, ?2, ?3)
+    `INSERT INTO admin_settings (key, pin_hash, pin_salt, pin_enabled, updated_at) VALUES (?1, NULL, NULL, 0, ?2)
      ON CONFLICT(key) DO UPDATE SET pin_enabled = excluded.pin_enabled, updated_at = excluded.updated_at`,
   )
-    .bind(SETTINGS_KEY, enabled ? 1 : 0, Date.now())
+    .bind(SETTINGS_KEY, Date.now())
     .run();
   return getPinStatus(env);
 }
@@ -78,7 +88,7 @@ export async function resetLockouts(env: Env): Promise<void> {
 
 /** One shared counter for all MCP callers: a per-IP key could be rotated to get unlimited attempts. */
 export async function pinKeyFor(env: Env): Promise<string> {
-  return `mcp:${await sha256Hex(`${env.ADMIN_MCP_TOKEN ?? ""}${env.PIN_ATTEMPT_PEPPER ?? ""}`)}`;
+  return `mcp:${await sha256Hex(`${env.ADMIN_MCP_TOKEN ?? ""}:${env.PIN_ATTEMPT_PEPPER ?? ""}`)}`;
 }
 
 /** Counts an attempt before the PIN is checked, so parallel guesses cannot pass the limit. Null = locked out. */
@@ -102,15 +112,13 @@ export async function verifyPin(env: Env, pin: string, key: string): Promise<{ o
   if (!settings || !settings.pin_hash || !settings.pin_salt) return { ok: false, locked: false, reason: "pin_not_configured" };
   if (settings.pin_enabled !== 1) return { ok: false, locked: false, reason: "pin_disarmed" };
 
+  // Something that cannot be a PIN is not a guess: counting it would let junk input lock everyone out.
+  if (typeof pin !== "string" || !PIN_RE.test(pin)) return { ok: false, locked: false, reason: "invalid_pin" };
   const attempt = await reserveAttempt(env, key, Date.now());
   if (attempt === null) return { ok: false, locked: true, reason: "locked_out" };
 
-  let match = false;
-  if (typeof pin === "string" && PIN_RE.test(pin)) {
-    const candidate = await derive(pin, hexToBytes(settings.pin_salt));
-    match = constantTimeEqual(candidate, hexToBytes(settings.pin_hash));
-  }
-  if (!match) {
+  const candidate = await derive(pin, hexToBytes(settings.pin_salt));
+  if (!constantTimeEqual(candidate, hexToBytes(settings.pin_hash))) {
     const locked = attempt >= MAX_FAILURES;
     return { ok: false, locked, reason: locked ? "locked_out" : "invalid_pin" };
   }

@@ -6,10 +6,12 @@ import { verifyBatch } from "../verifier_client";
 import {
   AdminError,
   ELO_BANDS,
+  RELEASE_NOTES_MAX_BYTES,
   canonicalProblemJson,
   normalizeSkillTree,
   publishVersion,
   semverCompare,
+  utf8Length,
   validateRawProblem,
 } from "../routes/admin";
 import { getActiveRelease, SEMVER_RE } from "../routes/packs";
@@ -118,7 +120,8 @@ async function manageSkills(
   env: Env,
   input: { action: "add" | "update" | "remove"; id: string; label?: string | undefined; prereqs?: string[] | undefined; min_elo?: number | undefined },
 ) {
-  const defs: SkillTreeNodeDef[] = (await loadSkillDefs(env)).map((d) => ({ ...d, prereqs: [...d.prereqs] }));
+  const before = await loadSkillDefs(env);
+  const defs: SkillTreeNodeDef[] = before.map((d) => ({ ...d, prereqs: [...d.prereqs] }));
   const idx = defs.findIndex((d) => d.id === input.id);
   if (input.action === "add") {
     if (idx >= 0) return fail("skill_exists");
@@ -150,15 +153,23 @@ async function manageSkills(
   const norm = normalizeSkillTree(defs, counts);
   if (!norm.ok) return fail("invalid_tree", norm.error);
   const now = Date.now();
-  const stmts: D1PreparedStatement[] = [env.DB.prepare("DELETE FROM skills_tree")];
+  // Only touched rows are written. An unseeded table (loadSkillDefs fell back to the bundled tree) gets every row.
+  const seeded = (await env.DB.prepare("SELECT 1 AS x FROM skills_tree LIMIT 1").first()) !== null;
+  const rowKey = (n: SkillTreeNodeDef) => JSON.stringify([n.label, n.prereqs, n.tier, n.minElo, n.problemCount]);
+  const stored = new Map(seeded ? before.map((n) => [n.id, rowKey(n)]) : []);
+  const stmts: D1PreparedStatement[] = [];
+  if (input.action === "remove") stmts.push(env.DB.prepare("DELETE FROM skills_tree WHERE id = ?1").bind(input.id));
   for (const n of norm.nodes) {
+    if (stored.get(n.id) === rowKey(n)) continue;
     stmts.push(
       env.DB.prepare(
-        "INSERT INTO skills_tree (id, label, prereqs_json, tier, min_elo, problem_count, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        `INSERT INTO skills_tree (id, label, prereqs_json, tier, min_elo, problem_count, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(id) DO UPDATE SET label = excluded.label, prereqs_json = excluded.prereqs_json, tier = excluded.tier,
+           min_elo = excluded.min_elo, problem_count = excluded.problem_count, updated_at = excluded.updated_at`,
       ).bind(n.id, n.label, JSON.stringify(n.prereqs), n.tier, n.minElo, n.problemCount, now),
     );
   }
-  await env.DB.batch(stmts);
+  if (stmts.length > 0) await env.DB.batch(stmts);
   return ok({ action: input.action, id: input.id, nodes: norm.nodes.length, maxTier: Math.max(0, ...norm.nodes.map((n) => n.tier)) });
 }
 
@@ -169,6 +180,7 @@ async function publishPack(
 ) {
   const version = input.version.trim();
   if (!SEMVER_RE.test(version)) return fail("invalid_version");
+  if (utf8Length(input.release_notes) > RELEASE_NOTES_MAX_BYTES) return fail("release_notes_too_long");
   const active = await getActiveRelease(env);
   if (active && semverCompare(version, active.version) <= 0) return fail("version_not_newer", { active: active.version });
   const exists = await env.DB.prepare("SELECT 1 AS x FROM pack_releases WHERE version = ?1").bind(version).first();
@@ -188,18 +200,17 @@ async function publishPack(
     }
     pinNote = pin.reason;
   }
-  const dup = await env.DB.prepare("SELECT id FROM publish_requests WHERE version = ?1 AND status = 'pending'")
+  // idx_publish_requests_pending allows one pending request per version; a repeat returns the first one.
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO publish_requests (id, version, release_notes, requested_by, status, created_at) VALUES (?1, ?2, ?3, 'mcp', 'pending', ?4)",
+  )
+    .bind(crypto.randomUUID(), version, input.release_notes, Date.now())
+    .run();
+  const request = await env.DB.prepare("SELECT id FROM publish_requests WHERE version = ?1 AND status = 'pending'")
     .bind(version)
     .first<{ id: string }>();
-  const id = dup?.id ?? crypto.randomUUID();
-  if (!dup) {
-    await env.DB.prepare(
-      "INSERT INTO publish_requests (id, version, release_notes, requested_by, status, created_at) VALUES (?1, ?2, ?3, 'mcp', 'pending', ?4)",
-    )
-      .bind(id, version, input.release_notes, Date.now())
-      .run();
-  }
-  return ok({ published: false, queued: true, publishRequestId: id, pin: pinNote, next: "Admin approves in /admin" });
+  if (!request) return fail("publish_request_resolved");
+  return ok({ published: false, queued: true, publishRequestId: request.id, pin: pinNote, next: "Admin approves in /admin" });
 }
 
 /** Exactly 4 lean admin tools. */

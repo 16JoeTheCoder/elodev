@@ -17,7 +17,7 @@
   "tests_py": "import json\nimport pytest\nfrom solution import build_default_engine, workflow_cli, TransitionRejectedError\n\n\ndef test_guard_failure_does_not_mutate_state():\n    eng = build_default_engine(\"draft\")\n    with pytest.raises(TransitionRejectedError):\n        eng.trigger(\"publish\", {\"approved\": False})\n    assert eng.state == \"draft\"\n    assert eng.history == []\n\n\ndef test_specific_transition_beats_wildcard():\n    eng = build_default_engine(\"published\")\n    assert eng.trigger(\"cancel\") == \"archived\"\n\n\ndef test_dry_run_persistence_and_rejected_cli_transition(tmp_path):\n    sf = tmp_path / \"wf.json\"\n    rc, res = workflow_cli([\"--state-file\", str(sf), \"publish\", \"--approved\", \"--dry-run\"])\n    assert rc == 0\n    assert res[\"state\"] == \"published\"\n    assert not sf.exists()\n\n    rc2, res2 = workflow_cli([\"--state-file\", str(sf), \"publish\", \"--approved\"])\n    assert rc2 == 0\n    assert json.loads(sf.read_text(encoding=\"utf-8\"))[\"state\"] == \"published\"\n\n    rc3, res3 = workflow_cli([\"--state-file\", str(sf), \"cancel\"])\n    assert rc3 == 0\n    assert res3[\"state\"] == \"archived\"\n    assert len(res3[\"history\"]) == 2\n\n    rc4, res4 = workflow_cli([\"--state-file\", str(sf), \"publish\", \"--approved\"])\n    assert rc4 == 1\n    assert res4[\"state\"] == \"archived\"\n",
   "hints": [
     "In `_find_rule`, prefer an exact `rule.src == self.state` match and fall back to `rule.src == '*'` only if no exact match exists.",
-    "Evaluate `rule.guard(work_ctx)` BEFORE updating `self.state = rule.dst`.",
-    "In `workflow_cli`, guard `path.write_text(...)` with `if not args.dry_run:`."
+    "Think about the order of operations: a transition that its guard rejects must leave the current state untouched.",
+    "A dry run should report what would happen without writing anything to disk."
   ]
 }

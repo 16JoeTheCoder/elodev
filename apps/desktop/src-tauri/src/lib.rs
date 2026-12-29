@@ -19,7 +19,13 @@ pub fn run() {
             commands::cmd_sync_packs,
             commands::cmd_autocomplete_python,
             commands::cmd_get_profile,
-            commands::cmd_start_loopback_claim
+            commands::cmd_start_loopback_claim,
+            commands::cmd_get_reference_solution,
+            commands::cmd_save_draft,
+            commands::cmd_load_draft,
+            commands::cmd_get_preferences,
+            commands::cmd_set_preferences,
+            commands::cmd_check_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Elodev");

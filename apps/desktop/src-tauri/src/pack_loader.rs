@@ -18,10 +18,12 @@ use crate::contracts::{
     PACK_ZIP_SKILL_TREE_PATH, SKILL_TREE_JSON,
 };
 use crate::db::{Db, KEY_ACTIVE_PACK_VERSION};
-use crate::sync_client::{describe_http_error, resolve_url};
+use crate::sync_client::{describe_http_error, http_client_with, resolve_url};
 
 const MAX_ZIP_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_ENTRY_BYTES: u64 = 8 * 1024 * 1024;
+/// Across every entry read from one pack, so many small bombs cannot add up.
+const MAX_TOTAL_INFLATED_BYTES: u64 = 64 * 1024 * 1024;
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -38,7 +40,7 @@ pub struct PackStore {
 
 type Archive<'a> = zip::ZipArchive<Cursor<&'a [u8]>>;
 
-fn read_entry(zip: &mut Archive<'_>, path: &str) -> Result<Option<Vec<u8>>, String> {
+fn read_entry(zip: &mut Archive<'_>, path: &str, budget: &mut u64) -> Result<Option<Vec<u8>>, String> {
     let file = match zip.by_name(path) {
         Ok(f) => f,
         Err(zip::result::ZipError::FileNotFound) => return Ok(None),
@@ -46,12 +48,18 @@ fn read_entry(zip: &mut Archive<'_>, path: &str) -> Result<Option<Vec<u8>>, Stri
     };
     let mut out = Vec::new();
     // The declared size is untrusted; bound what is actually inflated.
-    file.take(MAX_ENTRY_BYTES + 1)
+    let limit = MAX_ENTRY_BYTES.min(*budget);
+    file.take(limit + 1)
         .read_to_end(&mut out)
         .map_err(|e| format!("pack entry {path}: {e}"))?;
-    if out.len() as u64 > MAX_ENTRY_BYTES {
-        return Err(format!("pack entry {path} is too large"));
+    if out.len() as u64 > limit {
+        return Err(if limit < MAX_ENTRY_BYTES {
+            "pack is too large when unpacked".into()
+        } else {
+            format!("pack entry {path} is too large")
+        });
     }
+    *budget -= out.len() as u64;
     Ok(Some(out))
 }
 
@@ -59,7 +67,8 @@ impl PackStore {
     /// Parses and fully validates a pack zip. Nothing is extracted to disk.
     pub fn from_zip(bytes: &[u8], source: PackSource) -> Result<Self, String> {
         let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("not a valid pack zip: {e}"))?;
-        let raw = read_entry(&mut zip, PACK_ZIP_MANIFEST_PATH)?.ok_or("pack has no manifest.json")?;
+        let mut budget = MAX_TOTAL_INFLATED_BYTES;
+        let raw = read_entry(&mut zip, PACK_ZIP_MANIFEST_PATH, &mut budget)?.ok_or("pack has no manifest.json")?;
         let manifest: PackManifest = serde_json::from_slice(&raw).map_err(|e| format!("manifest.json: {e}"))?;
         if manifest.problems.is_empty() {
             return Err("pack contains no problems".into());
@@ -74,7 +83,10 @@ impl PackStore {
 
         let mut contents: HashMap<&str, Vec<u8>> = HashMap::with_capacity(manifest.files.len());
         for (path, expected) in &manifest.files {
-            let bytes = read_entry(&mut zip, path)?.ok_or_else(|| format!("pack is missing {path}"))?;
+            if !safe_rel_path(path) {
+                return Err(format!("manifest lists an unsafe path: {path:?}"));
+            }
+            let bytes = read_entry(&mut zip, path, &mut budget)?.ok_or_else(|| format!("pack is missing {path}"))?;
             if !sha256_hex(&bytes).eq_ignore_ascii_case(expected) {
                 return Err(format!("sha256 mismatch for {path}"));
             }
@@ -102,7 +114,7 @@ impl PackStore {
             problems.push(p);
         }
 
-        let skill_tree: SkillTreeFile = match read_entry(&mut zip, PACK_ZIP_SKILL_TREE_PATH)? {
+        let skill_tree: SkillTreeFile = match read_entry(&mut zip, PACK_ZIP_SKILL_TREE_PATH, &mut budget)? {
             Some(raw) => serde_json::from_slice(&raw),
             None => serde_json::from_str(SKILL_TREE_JSON),
         }
@@ -136,6 +148,13 @@ fn safe_version(v: &str) -> bool {
         && v.len() <= 64
         && !v.starts_with('.')
         && v.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+'))
+}
+
+/// Plain forward-slash relative paths only: no root, drive, `.`/`..` segment or control character.
+fn safe_rel_path(p: &str) -> bool {
+    p.len() <= 256
+        && !p.chars().any(|c| c.is_control() || matches!(c, '\\' | ':'))
+        && p.split('/').all(|s| !matches!(s, "" | "." | ".."))
 }
 
 fn sha_key(version: &str) -> String {
@@ -198,19 +217,6 @@ impl PackManager {
         (store.version() == version).then(|| Arc::new(store))
     }
 
-    /// Temp file + fsync + rename, so a crash can never leave a half-written pack behind.
-    fn write_atomic(&self, version: &str, bytes: &[u8]) -> std::io::Result<()> {
-        std::fs::create_dir_all(&self.packs_dir)?;
-        let tmp = self.packs_dir.join(format!(".{version}.{}.tmp", uuid::Uuid::new_v4()));
-        let written = std::fs::File::create(&tmp)
-            .and_then(|mut f| f.write_all(bytes).and_then(|_| f.sync_all()))
-            .and_then(|_| std::fs::rename(&tmp, self.zip_path(version)));
-        if written.is_err() {
-            let _ = std::fs::remove_file(&tmp);
-        }
-        written
-    }
-
     /// Follows the server's active version. Offline or invalid responses keep the current
     /// pack and are reported through `error`; this never fails.
     pub async fn sync(&self, db: &Db, http: &reqwest::Client, origin: &str) -> PackSyncStatus {
@@ -248,37 +254,45 @@ impl PackManager {
         } else if let Some(cached) = self.read_cached(&index.active_version, &index.sha256) {
             cached
         } else {
-            let bytes = self.download(&index, http, origin).await?;
-            let store = PackStore::from_zip(&bytes, PackSource::Ota)?;
-            if store.version() != index.active_version {
-                return Err(format!(
-                    "downloaded pack is version {} but {} was announced",
-                    store.version(),
-                    index.active_version
-                ));
-            }
-            self.write_atomic(&index.active_version, &bytes)
-                .map_err(|e| format!("cannot save pack {}: {e}", index.active_version))?;
-            Arc::new(store)
+            let bytes = self.download(&index, origin).await?;
+            let (path, announced) = (self.zip_path(&index.active_version), index.active_version.clone());
+            // Unpacking, hashing and fsync would stall the async runtime.
+            tauri::async_runtime::spawn_blocking(move || {
+                let store = PackStore::from_zip(&bytes, PackSource::Ota)?;
+                if store.version() != announced {
+                    return Err(format!(
+                        "downloaded pack is version {} but {announced} was announced",
+                        store.version()
+                    ));
+                }
+                write_atomic(&path, &bytes).map_err(|e| format!("cannot save pack {announced}: {e}"))?;
+                Ok(Arc::new(store))
+            })
+            .await
+            .map_err(|e| format!("cannot install the pack: {e}"))??
         };
-        db.set_setting(&sha_key(&index.active_version), &index.sha256.to_ascii_lowercase())?;
-        db.set_setting(KEY_ACTIVE_PACK_VERSION, &index.active_version)?;
+        let version = &index.active_version;
+        db.set_pack_pointer(version, &sha_key(version), &index.sha256.to_ascii_lowercase())?;
         self.swap(next);
         Ok(true)
     }
 
-    async fn download(&self, index: &RemotePackIndex, http: &reqwest::Client, origin: &str) -> Result<Vec<u8>, String> {
+    async fn download(&self, index: &RemotePackIndex, origin: &str) -> Result<Vec<u8>, String> {
         let url = resolve_url(origin, &index.url);
         if !url.starts_with(&format!("{origin}/")) {
             return Err("refusing to download a pack from a different origin".into());
         }
-        let mut res = http
+        // The origin check above only holds if the server cannot send us somewhere else.
+        let mut res = http_client_with(reqwest::redirect::Policy::none())?
             .get(url)
             .timeout(std::time::Duration::from_secs(180))
             .send()
             .await
             .and_then(|r| r.error_for_status())
             .map_err(describe_http_error)?;
+        if !res.status().is_success() {
+            return Err(format!("the pack download answered HTTP {}", res.status().as_u16()));
+        }
         let mut bytes = Vec::new();
         while let Some(chunk) = res.chunk().await.map_err(describe_http_error)? {
             if (bytes.len() + chunk.len()) as u64 > MAX_ZIP_BYTES {
@@ -291,6 +305,20 @@ impl PackManager {
         }
         Ok(bytes)
     }
+}
+
+/// Temp file + fsync + rename, so a crash can never leave a half-written pack behind.
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let dir = path.parent().ok_or_else(|| std::io::Error::other("the pack path has no directory"))?;
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!(".{}.tmp", uuid::Uuid::new_v4()));
+    let written = std::fs::File::create(&tmp)
+        .and_then(|mut f| f.write_all(bytes).and_then(|_| f.sync_all()))
+        .and_then(|_| std::fs::rename(&tmp, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
 }
 
 /// Resource path in an installed app, with a fallback to the source tree for dev runs.
@@ -385,7 +413,7 @@ mod tests {
     fn pack_without_schema_files_and_other_count_is_accepted() {
         let bytes = std::fs::read(bundled_path()).unwrap();
         let mut src = zip::ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
-        let raw = read_entry(&mut src, PACK_ZIP_MANIFEST_PATH).unwrap().unwrap();
+        let raw = read_entry(&mut src, PACK_ZIP_MANIFEST_PATH, &mut u64::MAX.clone()).unwrap().unwrap();
         let mut m: PackManifest = serde_json::from_slice(&raw).unwrap();
         m.problems.truncate(7);
         m.total_problems = 7;
@@ -396,7 +424,7 @@ mod tests {
         out.write_all(&serde_json::to_vec(&m).unwrap()).unwrap();
         for path in m.files.keys() {
             out.start_file(path.as_str(), opts).unwrap();
-            out.write_all(&read_entry(&mut src, path).unwrap().unwrap()).unwrap();
+            out.write_all(&read_entry(&mut src, path, &mut u64::MAX.clone()).unwrap().unwrap()).unwrap();
         }
         let store = PackStore::from_zip(&out.finish().unwrap().into_inner(), PackSource::Ota).unwrap();
         assert_eq!(store.problems.len(), 7);
@@ -408,6 +436,33 @@ mod tests {
         let err = PackStore::from_zip(&repack("1.1.0", true), PackSource::Ota).unwrap_err();
         assert!(err.contains("sha256 mismatch"), "{err}");
         assert!(PackStore::from_zip(b"not a zip", PackSource::Ota).is_err());
+    }
+
+    #[test]
+    fn unsafe_paths_and_oversized_packs_are_rejected() {
+        assert!(safe_rel_path("packs/b1/elo_001.json"));
+        for bad in ["", "/etc/x", "../x", "a/../b", "a//b", "./a", r"a\b", "C:/x", "a\0b"] {
+            assert!(!safe_rel_path(bad), "{bad:?}");
+        }
+        let bytes = std::fs::read(bundled_path()).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+        let mut budget = 10;
+        assert!(read_entry(&mut zip, PACK_ZIP_MANIFEST_PATH, &mut budget).unwrap_err().contains("unpacked"));
+    }
+
+    #[tokio::test]
+    async fn redirected_downloads_are_refused() {
+        let dir = std::env::temp_dir().join(format!("elodev-packs-{}", uuid::Uuid::new_v4()));
+        let db = Db::open_in_memory();
+        let m = PackManager::load(&bundled_path(), dir, &db).unwrap();
+        let idx = index("9.9.0", &"0".repeat(64));
+        let origin = serve(move |req| match req.path.as_str() {
+            "/api/packs/manifest.json" => json_response(200, &idx),
+            _ => json_response(302, ""),
+        })
+        .await;
+        let s = m.sync(&db, &http_client_for_tests(), &origin).await;
+        assert!(s.error.unwrap().contains("HTTP 302"));
     }
 
     #[test]

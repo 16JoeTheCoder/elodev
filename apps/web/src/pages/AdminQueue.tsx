@@ -1,29 +1,6 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { API, type AdminQueueResponse, type ApiError, type PinStatus, type StagingItem } from "@elodev/contracts";
 
-const CSS = `
-.aq { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
-.aq > * { min-width: 0; } .aq-wide { grid-column: 1 / -1; }
-.aq h1 { margin: 0; font-size: 34px; letter-spacing: -0.03em; } .aq h2 { margin: 0 0 var(--space-3); font-size: 18px; }
-.aq p { margin: 0 0 var(--space-3); color: var(--text-muted); }
-.aq-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-.aq-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.aq-btn { min-height: 34px; padding: 0 var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: var(--elevated); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; }
-.aq-btn:hover:not(:disabled) { border-color: var(--cobalt); } .aq-btn:disabled { opacity: 0.45; cursor: default; }
-.aq-btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: var(--void); } .aq-btn.danger { border-color: var(--fail); color: var(--fail); }
-.aq-scroll { overflow-x: auto; } .aq table { width: 100%; border-collapse: collapse; }
-.aq th, .aq td { padding: 10px var(--space-3) 10px 0; text-align: left; vertical-align: top; }
-.aq th { color: var(--text-dim); font-size: 12px; font-weight: 500; } .aq tbody tr.item { border-top: 1px solid var(--hairline); }
-.aq td small { display: block; color: var(--text-dim); }
-.aq pre { margin: 0 0 var(--space-3); padding: var(--space-3); max-height: 280px; overflow: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.aq-form { display: grid; gap: var(--space-2); } .aq-form label { font-weight: 600; font-size: 13px; }
-.aq input, .aq textarea, .aq select { width: 100%; min-height: 36px; padding: 8px var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: var(--void); color: var(--text); font: 14px var(--font-sans); }
-.aq .aq-row input { width: auto; flex: 1 1 200px; }
-.aq-list { list-style: none; margin: 0; padding: 0; } .aq-list li { padding: var(--space-3) 0; border-top: 1px solid var(--hairline); display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.aq-note { padding: var(--space-3); } .aq-fail { color: var(--fail); }
-@media (max-width: 860px) { .aq { grid-template-columns: 1fr; } }
-`;
-
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(
     path,
@@ -319,7 +296,6 @@ export default function AdminQueue() {
 
   return (
     <div className="aq">
-      <style>{CSS}</style>
       <header className="aq-head aq-wide">
         <h1>Admin</h1>
         <div className="aq-row">

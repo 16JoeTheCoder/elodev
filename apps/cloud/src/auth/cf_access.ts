@@ -26,13 +26,20 @@ function jwksFor(issuer: string): RemoteJwks {
   return jwks;
 }
 
+const LOCAL_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/** The bypass only works for a Worker configured with a local origin, so a leaked var cannot open production. */
+export function devBypass(env: Env): boolean {
+  return env.DEV_BYPASS_ACCESS === "true" && LOCAL_ORIGIN_RE.test(env.PUBLIC_ORIGIN);
+}
+
 /**
  * Verifies the Cloudflare Access application token. Fails closed: returns null on
  * missing header/config, JWKS failure, bad signature, wrong issuer/audience, expiry.
  */
 export async function verifyAccess(req: Request, env: Env): Promise<AccessIdentity | null> {
   try {
-    if (env.DEV_BYPASS_ACCESS === "true") {
+    if (devBypass(env)) {
       return { sub: "dev", email: "dev@localhost", type: "user", commonName: null };
     }
     const token = req.headers.get("Cf-Access-Jwt-Assertion");

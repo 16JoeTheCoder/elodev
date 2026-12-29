@@ -16,7 +16,7 @@
   "tests_py": "from typing import Optional\nimport pytest\nfrom solution import enforce_types\n\n\ndef test_union_optional_and_metadata():\n    @enforce_types\n    def greet(name: str, title: Optional[str] = None) -> str:\n        \"\"\"Greet user.\"\"\"\n        return f\"{title} {name}\" if title else name\n\n    assert greet(\"Ada\") == \"Ada\"\n    assert greet(\"Ada\", \"Dr.\") == \"Dr. Ada\"\n    assert greet.__name__ == \"greet\"\n    assert greet.__doc__ == \"Greet user.\"\n    with pytest.raises(TypeError):\n        greet(\"Ada\", 123)\n\n\ndef test_bool_rejected_for_int():\n    @enforce_types\n    def add(a: int, b: int = 1) -> int:\n        return a + b\n\n    assert add(3, 4) == 7\n    with pytest.raises(TypeError):\n        add(True, 2)\n\n\ndef test_bad_return_type_and_bad_default():\n    @enforce_types\n    def bad_return(x: int) -> str:\n        return x  # type: ignore[return-value]\n\n    with pytest.raises(TypeError):\n        bad_return(5)\n\n    @enforce_types\n    def bad_default(x: int = \"oops\") -> int:  # type: ignore[assignment]\n        return 1\n\n    with pytest.raises(TypeError):\n        bad_default()\n",
   "hints": [
     "Add `@wraps(func)` to `wrapper` so metadata is preserved.",
-    "Call `_matches_type(val, expected)` instead of raw `isinstance(val, expected)` for argument checks, and call `bound.apply_defaults()`.",
+    "Argument checks should go through the same type-matching helper as everything else, and defaults the caller omitted need checking too.",
     "In `_matches_type`, explicitly reject `isinstance(value, bool)` when `expected is int`."
   ]
 }

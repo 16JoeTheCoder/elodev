@@ -16,7 +16,7 @@
   "tests_py": "import pytest\nfrom solution import ttl_cache\n\n\ndef test_kwargs_included_in_cache_key():\n    calls = 0\n\n    @ttl_cache(maxsize=8, ttl_seconds=10.0, clock=lambda: 0.0)\n    def compute(a, b=1):\n        nonlocal calls\n        calls += 1\n        return a + b\n\n    assert compute(2, b=3) == 5\n    assert compute(2, b=4) == 6\n    assert compute(2, b=3) == 5\n    assert calls == 2\n\n\ndef test_lru_evicts_least_recently_used():\n    now = [0.0]\n    calls = []\n\n    @ttl_cache(maxsize=2, ttl_seconds=100.0, clock=lambda: now[0])\n    def fetch(k):\n        calls.append(k)\n        return k * 10\n\n    assert fetch(1) == 10\n    assert fetch(2) == 20\n    assert fetch(1) == 10\n    assert fetch(3) == 30\n    assert fetch(1) == 10\n    assert fetch(2) == 20\n    assert calls == [1, 2, 3, 2]\n\n\ndef test_ttl_expiration_boundary():\n    now = [10.0]\n    calls = 0\n\n    @ttl_cache(maxsize=4, ttl_seconds=5.0, clock=lambda: now[0])\n    def read(x):\n        nonlocal calls\n        calls += 1\n        return x + calls\n\n    assert read(1) == 2\n    now[0] = 14.9\n    assert read(1) == 2\n    now[0] = 15.0\n    assert read(1) == 3\n    assert read.cache_info()[\"hits\"] == 1\n    assert read.cache_info()[\"misses\"] == 2\n",
   "hints": [
     "Include `tuple(sorted(kwargs.items()))` in the cache key alongside `args`.",
-    "Call `cache.move_to_end(key)` on cache hits and use `cache.popitem(last=False)` to evict the LRU entry.",
+    "An LRU cache has to refresh an entry's recency when it is read, and evict from the least recently used end.",
     "Expire entries when `now - stored_at >= ttl_seconds` (strict `<` for valid hits)."
   ]
 }

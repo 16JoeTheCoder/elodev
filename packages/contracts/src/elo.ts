@@ -11,6 +11,8 @@
  *   perf      = round(Σ top5[i] * W[i]),  W = [0.35, 0.25, 0.18, 0.12, 0.10]
  *   elo       = max(floor, perf)            → can never drop: credits only accumulate.
  * PROVISIONAL:
+ *   totalSolves = #distinct passed problems (assisted ones included)
+ *   An assisted solve earns no credit and never counts toward inBand.
  *   inBand    = #distinct passed problems with elo >= (placementElo ?? 400) - 200
  *   provisionalSolvesLeft = max(0, 2 - inBand); provisional = left > 0
  */
@@ -47,6 +49,7 @@ export interface RatedSolve {
   problemElo: number;
   grade: Grade;
   skipAttempt: boolean;
+  assisted?: boolean;
 }
 
 export function creditFor(s: RatedSolve): number {
@@ -57,10 +60,11 @@ export function computeRating(placementElo: number | null, solves: RatedSolve[])
   const floor = placementElo ?? ELO_FLOOR;
   const best = new Map<string, number>();
   const bandIds = new Set<string>();
-  let totalSolves = 0;
+  const solvedIds = new Set<string>();
   for (const s of solves) {
     if (s.grade === "fail") continue;
-    totalSolves++;
+    solvedIds.add(s.problemId);
+    if (s.assisted) continue;
     const c = Math.max(floor, creditFor(s));
     const prev = best.get(s.problemId);
     if (prev === undefined || c > prev) best.set(s.problemId, c);
@@ -80,7 +84,7 @@ export function computeRating(placementElo: number | null, solves: RatedSolve[])
     provisionalSolvesLeft,
     placementElo,
     peakElo: elo,
-    totalSolves,
+    totalSolves: solvedIds.size,
   };
 }
 
@@ -143,18 +147,41 @@ export function deriveSkillNodes(
 
 // ───────────────────────────── Streak & badges ─────────────────────────────
 
-/** Consecutive UTC days with ≥1 solve, ending today or yesterday (relative to nowIso). */
+const DAY_MS = 86_400_000;
+
+/** Epoch ms of the UTC day an ISO timestamp starts with, or null when it is not a real calendar day. */
+function utcDay(iso: string): number | null {
+  const day = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const ms = Date.parse(`${day}T00:00:00Z`);
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== day ? null : ms;
+}
+
+/** Consecutive UTC days with ≥1 solve, ending today or yesterday (relative to nowIso). 0 when nowIso is malformed. */
 export function computeStreakDays(solvedAtIso: string[], nowIso: string): number {
-  const days = new Set(solvedAtIso.map((s) => s.slice(0, 10)));
-  const dayMs = 86_400_000;
-  let cursor = Date.parse(nowIso.slice(0, 10) + "T00:00:00Z");
-  if (!days.has(new Date(cursor).toISOString().slice(0, 10))) cursor -= dayMs;
+  const days = new Set(solvedAtIso.map(utcDay));
+  const today = utcDay(nowIso);
+  if (today === null) return 0;
+  let cursor = today;
+  if (!days.has(cursor)) cursor -= DAY_MS;
   let streak = 0;
-  while (days.has(new Date(cursor).toISOString().slice(0, 10))) {
+  while (days.has(cursor)) {
     streak++;
-    cursor -= dayMs;
+    cursor -= DAY_MS;
   }
   return streak;
+}
+
+/** Longest run of consecutive UTC days with ≥1 solve anywhere in the history. */
+export function computePeakStreakDays(solvedAtIso: string[]): number {
+  const days = [...new Set(solvedAtIso.map(utcDay))].filter((d): d is number => d !== null).sort((a, b) => a - b);
+  let peak = 0;
+  let run = 0;
+  days.forEach((d, i) => {
+    run = i > 0 && d - days[i - 1]! === DAY_MS ? run + 1 : 1;
+    if (run > peak) peak = run;
+  });
+  return peak;
 }
 
 export interface BadgeStats {
@@ -163,6 +190,12 @@ export interface BadgeStats {
   masteredCount: number;
   peakElo: number;
   streakDays: number;
+  /** Longest streak ever; streak badges use max(streakDays, peakStreakDays). */
+  peakStreakDays: number;
+  /** Elo badges cannot be earned from a provisional (placement-only) rating. */
+  provisional: boolean;
+  /** Skills in the active tree; the threshold of `dynamicThreshold: "skill_count"` badges. */
+  skillCount: number;
 }
 
 export function evaluateBadges(
@@ -183,13 +216,14 @@ export function evaluateBadges(
         value = stats.masteredCount;
         break;
       case "elo":
-        value = stats.peakElo;
+        value = stats.provisional ? 0 : stats.peakElo;
         break;
       case "streak":
-        value = stats.streakDays;
+        value = Math.max(stats.streakDays, stats.peakStreakDays);
         break;
     }
-    const earned = value >= d.threshold || earnedAt[d.id] !== undefined;
+    const threshold = d.dynamicThreshold === "skill_count" ? Math.max(1, stats.skillCount) : d.threshold;
+    const earned = value >= threshold || earnedAt[d.id] !== undefined;
     return {
       id: d.id,
       label: d.label,
@@ -197,7 +231,7 @@ export function evaluateBadges(
       tier: d.tier,
       earned,
       earnedAt: earned ? earnedAt[d.id] ?? null : null,
-      progress: earned ? 1 : Math.max(0, Math.min(1, value / d.threshold)),
+      progress: earned ? 1 : Math.max(0, Math.min(1, value / threshold)),
     };
   });
 }

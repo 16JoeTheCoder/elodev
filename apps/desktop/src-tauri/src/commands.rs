@@ -1,14 +1,15 @@
 //! App state, startup wiring and the frozen IPC surface (IpcCommands in types.ts).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::Utc;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{window::Color, AppHandle, Manager, Runtime, State, Theme};
 
 use crate::contracts::{
-    BadgeDef, BadgesFile, ClaimResult, CmdResult, CompletionItem, Grade, LocalProfile, NextProblem, PackSyncStatus,
-    RunResult, SkillNodeData, SkillState, UserRatingState, BADGES_JSON, PLACEMENT_MAX, PLACEMENT_MIN,
+    AppUpdateInfo, BadgeDef, BadgesFile, ClaimResult, CmdResult, CompletionItem, Grade, LocalProfile, NextProblem,
+    NextProblemReason, PackSyncStatus, ReferenceSolutionResult, RunResult, SkillNodeData, SkillState, ThemeMode,
+    UserPreferences, UserRatingState, BADGES_JSON, PLACEMENT_MAX, PLACEMENT_MIN,
 };
 use crate::db::{iso, AttemptWrite, Db, KEY_CLAIMED_HANDLE, KEY_PLACEMENT_PENDING};
 use crate::elo_engine::{self, BadgeStats, FsrsRating, SelectionInput};
@@ -19,15 +20,40 @@ use crate::updater;
 
 const PYTHON_RESOURCE: &str = "resources/python";
 const MAX_CODE_BYTES: usize = 256 * 1024;
+const MAX_ELAPSED_MS: f64 = 86_400_000.0;
+/// Unrated passing runs remembered per session; the oldest are forgotten first.
+const MAX_PASSING: usize = 256;
+
+/// packVersion, problemId and sha256(code) of a run that passed every test.
+type Proof = (String, String, String);
 
 /// What the session knows about problems it served and runs it verified.
 #[derive(Default)]
 struct SessionLog {
-    /// (problemId, sha256(code)) of passing runs that have not been rated yet.
-    passing: HashSet<(String, String)>,
+    /// Passing runs that have not been rated yet, oldest first.
+    passing: VecDeque<Proof>,
     /// problemId → skill of the grind/skip it was served for, plus whether it was a skip.
     issued: HashMap<String, (Option<String>, bool)>,
     last_problem: Option<String>,
+    /// Due reviews served back to back.
+    recent_due_streak: u32,
+}
+
+impl SessionLog {
+    fn remember(&mut self, proof: Proof) {
+        if self.passing.contains(&proof) {
+            return;
+        }
+        if self.passing.len() >= MAX_PASSING {
+            self.passing.pop_front();
+        }
+        self.passing.push_back(proof);
+    }
+
+    fn consume(&mut self, proof: &Proof) -> bool {
+        let found = self.passing.iter().position(|p| p == proof);
+        found.is_some_and(|i| self.passing.remove(i).is_some())
+    }
 }
 
 pub struct AppState {
@@ -63,9 +89,11 @@ impl AppState {
         ))
     }
 
-    fn record_run(&self, code: &str, result: &RunResult) {
+    /// `pack_version` is the pack whose tests ran, which a sync may have replaced meanwhile.
+    fn record_run(&self, pack_version: &str, code: &str, result: &RunResult) {
         if result.passed {
-            self.session().passing.insert((result.problem_id.clone(), sha256_hex(code.as_bytes())));
+            let proof = (pack_version.to_string(), result.problem_id.clone(), sha256_hex(code.as_bytes()));
+            self.session().remember(proof);
         }
     }
 
@@ -76,11 +104,12 @@ impl AppState {
         grade: Grade,
         skip_attempt: bool,
         elapsed_ms: i64,
+        assisted: bool,
     ) -> CmdResult<UserRatingState> {
         let pack = self.packs.current();
         let problem = pack.problem(problem_id).ok_or_else(|| format!("unknown problem: {problem_id}"))?;
         let passed = grade != Grade::Fail;
-        let proof = (problem_id.to_string(), sha256_hex(code.as_bytes()));
+        let proof = (pack.version().to_string(), problem_id.to_string(), sha256_hex(code.as_bytes()));
         let skill_id = {
             let mut session = self.session();
             let issued = session.issued.get(problem_id).cloned();
@@ -92,15 +121,15 @@ impl AppState {
                 _ => None,
             };
             // Each passing run can be rated once, so a double click cannot record two solves.
-            if passed && !session.passing.remove(&proof) {
+            if passed && !session.consume(&proof) {
                 return Err("Run this exact code and pass every test before rating it.".into());
             }
             skill_id
         };
 
-        let recorded = self.record(&pack, problem, code, grade, skip_attempt, skill_id, elapsed_ms);
+        let recorded = self.record(&pack, problem, code, grade, skip_attempt, skill_id, elapsed_ms, assisted);
         if recorded.is_err() && passed {
-            self.session().passing.insert(proof); // nothing was saved; allow a retry
+            self.session().remember(proof); // nothing was saved; allow a retry
         }
         recorded?;
         self.profile()?; // persists newly earned badges with today's date
@@ -117,6 +146,7 @@ impl AppState {
         skip_attempt: bool,
         skill_id: Option<String>,
         elapsed_ms: i64,
+        assisted: bool,
     ) -> CmdResult<()> {
         let now = Utc::now();
         let provisional = self.rating()?.provisional;
@@ -134,6 +164,7 @@ impl AppState {
             grade,
             skip_attempt,
             skill_id,
+            assisted,
             elapsed_ms: elapsed_ms.max(0),
             at: now,
             hidden_elo: hidden,
@@ -146,7 +177,10 @@ impl AppState {
         let nodes = self.skill_nodes(&pack)?;
         let solved = self.db.solved_ids()?;
         let cards = self.db.fsrs_cards()?;
-        let last = self.session().last_problem.clone();
+        let (last, recent_due_streak) = {
+            let session = self.session();
+            (session.last_problem.clone(), session.recent_due_streak)
+        };
         let pick = elo_engine::select_next(&SelectionInput {
             problems: &pack.problems,
             nodes: &nodes,
@@ -159,13 +193,35 @@ impl AppState {
             skip_attempt,
             placement_pending: self.db.get_setting(KEY_PLACEMENT_PENDING)?.is_some(),
             last_problem_id: last.as_deref(),
+            recent_due_streak,
         })?;
         self.db.delete_setting(KEY_PLACEMENT_PENDING)?;
         let problem = pack.problems[pick.index].clone();
         let mut session = self.session();
         session.issued.insert(problem.id.clone(), (pick.skill_id.clone(), pick.skip_attempt));
         session.last_problem = Some(problem.id.clone());
+        session.recent_due_streak =
+            if pick.reason == NextProblemReason::FsrsDue { session.recent_due_streak + 1 } else { 0 };
         Ok(NextProblem { problem, reason: pick.reason, skill_id: pick.skill_id, skip_attempt: pick.skip_attempt })
+    }
+
+    /// The reference is only for comparing after a pass; it never helps to get one.
+    fn reference_solution(&self, problem_id: &str) -> CmdResult<ReferenceSolutionResult> {
+        let pack = self.packs.current();
+        let problem = pack.problem(problem_id).ok_or_else(|| format!("unknown problem: {problem_id}"))?;
+        let passed_now = self.session().passing.iter().any(|(v, p, _)| v == pack.version() && p == problem_id);
+        if !passed_now && !self.db.has_passed_problem(problem_id)? {
+            return Err("Pass every test first, then compare with the reference.".into());
+        }
+        let code = problem.reference_solution.clone().ok_or("This problem has no reference solution.")?;
+        Ok(ReferenceSolutionResult { problem_id: problem.id.clone(), reference_solution: code })
+    }
+
+    fn save_draft(&self, problem_id: &str, code: &str) -> CmdResult<()> {
+        if self.packs.current().problem(problem_id).is_none() {
+            return Err(format!("unknown problem: {problem_id}"));
+        }
+        self.db.save_draft(problem_id, code)
     }
 
     fn set_placement(&self, elo: i64) -> CmdResult<UserRatingState> {
@@ -185,12 +241,16 @@ impl AppState {
         let count = |state| nodes.iter().filter(|n| n.state == state).count() as i64;
         let (mastered, practiced) = (count(SkillState::Mastered), count(SkillState::Practiced));
         let now = iso(Utc::now());
+        let solved_at = self.db.solved_at()?;
         let stats = BadgeStats {
             total_solves: rating.total_solves,
             solves_by_mode: self.db.solves_by_mode()?,
             mastered_count: mastered,
             peak_elo: rating.peak_elo,
-            streak_days: elo_engine::compute_streak_days(&self.db.solved_at()?, &now),
+            streak_days: elo_engine::compute_streak_days(&solved_at, &now),
+            peak_streak_days: elo_engine::compute_peak_streak_days(&solved_at),
+            provisional: rating.provisional,
+            skill_count: pack.skill_tree.nodes.len() as i64,
         };
         let mut badges = elo_engine::evaluate_badges(&self.badges, &stats, &self.db.badge_awards()?);
         for b in badges.iter_mut().filter(|b| b.earned && b.earned_at.is_none()) {
@@ -218,6 +278,38 @@ impl AppState {
     }
 }
 
+/// Runs database work off the async runtime, so a slow disk never stalls other commands.
+async fn in_background<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce(&AppState) -> CmdResult<T> + Send + 'static,
+) -> CmdResult<T> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || work(&app.state::<AppState>()))
+        .await
+        .map_err(|e| format!("background task failed: {e}"))?
+}
+
+/// Milliseconds from a JS number; NaN and infinities count as 0.
+fn clamp_elapsed(ms: f64) -> i64 {
+    if ms.is_finite() {
+        ms.round().clamp(0.0, MAX_ELAPSED_MS) as i64
+    } else {
+        0
+    }
+}
+
+/// Native frame theme and the colour behind the webview (`--void` in tokens.css).
+fn apply_theme(app: &AppHandle, theme: ThemeMode) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    let (native, color) = match theme {
+        ThemeMode::Dark => (Theme::Dark, Color(0x04, 0x06, 0x0a, 0xff)),
+        ThemeMode::Light => (Theme::Light, Color(0xf6, 0xf4, 0xee, 0xff)),
+    };
+    if let Err(e) = window.set_theme(Some(native)).and_then(|_| window.set_background_color(Some(color))) {
+        log::debug!("could not apply the window theme: {e}");
+    }
+}
+
 fn spawn_background_sync(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
@@ -231,8 +323,6 @@ fn spawn_background_sync(app: AppHandle) {
 
 // ───────────────────────────── Wiring ─────────────────────────────
 
-/// Registers every plugin that needs no app handle. Stronghold is added in `setup`, because
-/// its salt lives in the app's local data directory.
 pub fn plugins<R: Runtime>(b: tauri::Builder<R>) -> tauri::Builder<R> {
     // Single-instance must come first so a second launch exits before anything else starts.
     #[cfg(desktop)]
@@ -252,13 +342,14 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let local_dir = app.path().app_local_data_dir()?;
     std::fs::create_dir_all(&local_dir)?;
-    handle.plugin(tauri_plugin_stronghold::Builder::with_argon2(&local_dir.join("stronghold.salt")).build())?;
 
     let db = Db::open(&local_dir.join("elodev.db"))?;
+    // Before the first paint, so a light-theme user never sees a dark flash or the reverse.
+    apply_theme(&handle, db.get_preferences()?.theme);
     let packs_dir = app.path().app_data_dir()?.join("packs");
     let packs = PackManager::load(&pack_loader::bundled_zip_path(&handle)?, packs_dir, &db)?;
     let http = sync_client::http_client()?;
-    let tokens = TokenStore::new(local_dir.clone(), db.device_id()?);
+    let tokens = TokenStore::new(&local_dir);
     let sync = SyncClient::new(http.clone(), sync_client::api_origin(), tokens);
     let python = interpreter_in(&pack_loader::resource_path(&handle, PYTHON_RESOURCE)?);
 
@@ -292,21 +383,28 @@ pub async fn cmd_run_code(
     let pack = state.packs.current();
     let problem = pack.problem(&problem_id).ok_or_else(|| format!("unknown problem: {problem_id}"))?;
     let result = python.0.run(&problem_id, &code, &problem.tests_py).await?;
-    state.record_run(&code, &result);
+    state.record_run(pack.version(), &code, &result);
     Ok(result)
 }
 
 #[tauri::command]
 pub async fn cmd_submit_rating(
     app: AppHandle,
-    state: State<'_, AppState>,
     problem_id: String,
     code: String,
     grade: Grade,
     skip_attempt: bool,
     elapsed_ms: f64, // JS number; performance.now() deltas are fractional
+    assisted: Option<bool>,
 ) -> CmdResult<UserRatingState> {
-    let rating = state.submit_rating(&problem_id, code, grade, skip_attempt, elapsed_ms.round() as i64)?;
+    if code.len() > MAX_CODE_BYTES {
+        return Err("This solution is too large to rate.".into());
+    }
+    let (elapsed_ms, assisted) = (clamp_elapsed(elapsed_ms), assisted.unwrap_or(false));
+    let rating = in_background(&app, move |s| {
+        s.submit_rating(&problem_id, code, grade, skip_attempt, elapsed_ms, assisted)
+    })
+    .await?;
     if grade != Grade::Fail {
         spawn_background_sync(app);
     }
@@ -315,21 +413,21 @@ pub async fn cmd_submit_rating(
 
 #[tauri::command]
 pub async fn cmd_next_problem(
-    state: State<'_, AppState>,
+    app: AppHandle,
     skill_id: Option<String>,
     skip_attempt: bool,
 ) -> CmdResult<NextProblem> {
-    state.next_problem(skill_id, skip_attempt)
+    in_background(&app, move |s| s.next_problem(skill_id, skip_attempt)).await
 }
 
 #[tauri::command]
-pub async fn cmd_get_skill_tree(state: State<'_, AppState>) -> CmdResult<Vec<SkillNodeData>> {
-    state.skill_nodes(&state.packs.current())
+pub async fn cmd_get_skill_tree(app: AppHandle) -> CmdResult<Vec<SkillNodeData>> {
+    in_background(&app, |s| s.skill_nodes(&s.packs.current())).await
 }
 
 #[tauri::command]
-pub async fn cmd_set_placement(state: State<'_, AppState>, elo: i64) -> CmdResult<UserRatingState> {
-    state.set_placement(elo)
+pub async fn cmd_set_placement(app: AppHandle, elo: i64) -> CmdResult<UserRatingState> {
+    in_background(&app, move |s| s.set_placement(elo)).await
 }
 
 #[tauri::command]
@@ -351,13 +449,45 @@ pub async fn cmd_autocomplete_python(
 }
 
 #[tauri::command]
-pub async fn cmd_get_profile(state: State<'_, AppState>) -> CmdResult<LocalProfile> {
-    state.profile()
+pub async fn cmd_get_profile(app: AppHandle) -> CmdResult<LocalProfile> {
+    in_background(&app, |s| s.profile()).await
 }
 
 #[tauri::command]
 pub async fn cmd_start_loopback_claim(app: AppHandle, state: State<'_, AppState>) -> CmdResult<ClaimResult> {
     sync_client::start_loopback_claim(&app, &state.sync, &state.db).await
+}
+
+#[tauri::command]
+pub async fn cmd_get_reference_solution(app: AppHandle, problem_id: String) -> CmdResult<ReferenceSolutionResult> {
+    in_background(&app, move |s| s.reference_solution(&problem_id)).await
+}
+
+#[tauri::command]
+pub async fn cmd_save_draft(app: AppHandle, problem_id: String, code: String) -> CmdResult<()> {
+    in_background(&app, move |s| s.save_draft(&problem_id, &code)).await
+}
+
+#[tauri::command]
+pub async fn cmd_load_draft(app: AppHandle, problem_id: String) -> CmdResult<Option<String>> {
+    in_background(&app, move |s| s.db.load_draft(&problem_id)).await
+}
+
+#[tauri::command]
+pub async fn cmd_get_preferences(app: AppHandle) -> CmdResult<UserPreferences> {
+    in_background(&app, |s| s.db.get_preferences()).await
+}
+
+#[tauri::command]
+pub async fn cmd_set_preferences(app: AppHandle, prefs: UserPreferences) -> CmdResult<UserPreferences> {
+    let saved = in_background(&app, move |s| s.db.set_preferences(prefs)).await?;
+    apply_theme(&app, saved.theme);
+    Ok(saved)
+}
+
+#[tauri::command]
+pub async fn cmd_check_update(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<AppUpdateInfo>> {
+    updater::check_now(&app, state.sync.http()).await
 }
 
 #[cfg(test)]
@@ -370,17 +500,18 @@ mod tests {
         let db = Db::open_in_memory();
         let dir = std::env::temp_dir().join(format!("elodev-cmd-{}", uuid::Uuid::new_v4()));
         let zip = Path::new(env!("CARGO_MANIFEST_DIR")).join(BUNDLED_PACK_RESOURCE);
-        let packs = PackManager::load(&zip, dir.clone(), &db).unwrap();
+        let packs = PackManager::load(&zip, dir, &db).unwrap();
         let sync = SyncClient::new(
             sync_client::http_client().unwrap(),
             "http://127.0.0.1:1",
-            TokenStore::new(dir, "device".into()),
+            crate::sync_client::tests::token_store(),
         );
         AppState::new(db, packs, sync).unwrap()
     }
 
     fn pass(s: &AppState, problem: &str, code: &str) {
         s.record_run(
+            s.packs.current().version(),
             code,
             &RunResult {
                 problem_id: problem.into(),
@@ -401,19 +532,59 @@ mod tests {
     #[test]
     fn passing_grades_need_a_matching_verified_run() {
         let s = state();
-        assert!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5).is_err());
+        assert!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5, false).is_err());
         pass(&s, "elo_001", "x");
-        assert!(s.submit_rating("elo_001", "y".into(), Grade::Easy, false, 5).is_err());
-        assert!(s.submit_rating("elo_002", "x".into(), Grade::Hard, false, 5).is_err());
-        assert_eq!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5).unwrap().total_solves, 1);
+        assert!(s.submit_rating("elo_001", "y".into(), Grade::Easy, false, 5, false).is_err());
+        assert!(s.submit_rating("elo_002", "x".into(), Grade::Hard, false, 5, false).is_err());
+        assert_eq!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5, false).unwrap().total_solves, 1);
         // One run, one solve.
-        assert!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5).is_err());
+        assert!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5, false).is_err());
         // Fails need no proof and never lower the visible rating.
         let before = s.rating().unwrap().elo;
         let hidden = s.db.hidden_elo().unwrap();
-        assert_eq!(s.submit_rating("elo_001", "z".into(), Grade::Fail, false, 5).unwrap().elo, before);
+        assert_eq!(s.submit_rating("elo_001", "z".into(), Grade::Fail, false, 5, false).unwrap().elo, before);
         assert!(s.db.hidden_elo().unwrap() < hidden);
-        assert!(s.submit_rating("nope", "x".into(), Grade::Fail, false, 5).is_err());
+        assert!(s.submit_rating("nope", "x".into(), Grade::Fail, false, 5, false).is_err());
+    }
+
+    #[test]
+    fn runs_from_another_pack_version_are_no_proof_and_the_log_is_bounded() {
+        let s = state();
+        let version = s.packs.current().version().to_string();
+        let proof = |v: &str, code: &str| (v.to_string(), "elo_001".to_string(), sha256_hex(code.as_bytes()));
+        s.session().remember(proof("0.0.1", "x"));
+        assert!(s.submit_rating("elo_001", "x".into(), Grade::Easy, false, 5, false).is_err());
+        for i in 0..MAX_PASSING + 1 {
+            s.session().remember(proof(&version, &i.to_string()));
+        }
+        assert_eq!(s.session().passing.len(), MAX_PASSING);
+        assert!(s.submit_rating("elo_001", "0".into(), Grade::Easy, false, 5, false).is_err());
+        assert!(s.submit_rating("elo_001", "1".into(), Grade::Easy, false, 5, false).is_ok());
+    }
+
+    #[test]
+    fn the_reference_is_locked_until_the_problem_is_passed() {
+        let s = state();
+        assert!(s.reference_solution("elo_001").is_err());
+        assert!(s.reference_solution("nope").is_err());
+        s.submit_rating("elo_001", "x".into(), Grade::Fail, false, 5, false).unwrap();
+        assert!(s.reference_solution("elo_001").is_err());
+        pass(&s, "elo_001", "x");
+        assert!(s.reference_solution("elo_002").is_err());
+        assert!(!s.reference_solution("elo_001").unwrap().reference_solution.is_empty());
+        s.submit_rating("elo_001", "x".into(), Grade::Hard, false, 5, false).unwrap();
+        assert!(s.reference_solution("elo_001").is_ok()); // now from the stored solve
+    }
+
+    #[test]
+    fn elapsed_time_and_drafts_are_validated() {
+        for (ms, want) in [(f64::NAN, 0), (f64::INFINITY, 0), (-4.0, 0), (1.6, 2), (1e300, 86_400_000)] {
+            assert_eq!(clamp_elapsed(ms), want, "{ms}");
+        }
+        let s = state();
+        assert!(s.save_draft("nope", "x").is_err());
+        s.save_draft("elo_001", "x").unwrap();
+        assert_eq!(s.db.load_draft("elo_001").unwrap().as_deref(), Some("x"));
     }
 
     #[test]
@@ -451,10 +622,10 @@ mod tests {
         // A problem that was never served as a skip cannot claim the bonus.
         let other = pack.problems.iter().find(|p| p.id != next.problem.id).unwrap();
         pass(&s, &other.id, "c");
-        assert!(s.submit_rating(&other.id, "c".into(), Grade::Easy, true, 1).is_err());
+        assert!(s.submit_rating(&other.id, "c".into(), Grade::Easy, true, 1, false).is_err());
 
         pass(&s, &next.problem.id, "c");
-        s.submit_rating(&next.problem.id, "c".into(), Grade::Hard, true, 1).unwrap();
+        s.submit_rating(&next.problem.id, "c".into(), Grade::Hard, true, 1, false).unwrap();
         let nodes = s.skill_nodes(&pack).unwrap();
         for id in elo_engine::ancestors_of(&pack.skill_tree.nodes, &target).iter().chain([&target]) {
             let st = nodes.iter().find(|n| &n.id == id).unwrap().state;

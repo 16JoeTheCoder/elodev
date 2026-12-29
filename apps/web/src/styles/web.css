@@ -14,6 +14,17 @@ body {
   border-radius: var(--radius-sharp);
 }
 
+/* Download toast: above the sticky nav. Two classes so it beats .bento-card's position. */
+.bento-card.ed-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 80;
+  max-width: 320px;
+  display: grid;
+  gap: 6px;
+}
+
 /* Lenis smooth scroll base rules */
 html.lenis,
 html.lenis body {
@@ -287,6 +298,7 @@ html.lenis body {
 }
 
 .hero-shader-canvas {
+  opacity: 0.3;
   width: 100%;
   height: 100%;
   display: block;
@@ -347,28 +359,6 @@ html.lenis body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-}
-
-.lp-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sharp);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  background: rgba(10, 15, 24, 0.85);
-  color: var(--ice);
-  font: 500 12px/1.4 var(--font-mono);
-  letter-spacing: 0.02em;
-}
-
-.lp-kicker-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--cyan);
-  box-shadow: 0 0 10px var(--cyan);
-  flex: none;
 }
 
 .lp-hero-h1 {
@@ -500,22 +490,16 @@ html.lenis body {
 }
 
 .lp-trust-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--hairline);
-  background: rgba(10, 15, 24, 0.72);
-  color: var(--cyan);
-  border-radius: var(--radius-sharp);
-  padding: 5px 10px;
-  font: 500 12px/1 var(--font-mono);
+  border: 0;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 500 13px/1.4 var(--font-sans);
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .lp-trust-toggle:hover {
-  border-color: var(--hairline-hover);
-  background: var(--elevated);
+  color: var(--text);
 }
 
 .lp-trust-drawer {
@@ -560,49 +544,6 @@ html.lenis body {
 }
 
 /* Telemetry Bar at base of Hero */
-.lp-telemetry-bar {
-  width: 100%;
-  max-width: 940px;
-  margin-top: clamp(28px, 4.5vh, 48px);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: rgba(10, 15, 24, 0.82);
-  backdrop-filter: blur(12px);
-  overflow: hidden;
-}
-
-.lp-tel-cell {
-  padding: 14px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  border-right: 1px solid var(--hairline);
-}
-
-.lp-tel-cell:last-child {
-  border-right: 0;
-}
-
-.lp-tel-label {
-  font: 500 11px/1.2 var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
-.lp-tel-value {
-  font: 700 clamp(17px, 2vw, 22px)/1.15 var(--font-mono);
-  color: var(--ice);
-}
-
-.lp-tel-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
 /* Section Container */
 .lp-container {
   width: 100%;
@@ -948,6 +889,11 @@ html.lenis body {
   outline: none;
 }
 
+.lp-input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .lp-badge-stage {
   min-height: 118px;
   padding: var(--space-4);
@@ -1067,19 +1013,6 @@ html.lenis body {
 
   .lp-hero-inner {
     padding: var(--space-6) var(--space-4) var(--space-5);
-  }
-
-  .lp-telemetry-bar {
-    grid-template-columns: 1fr;
-  }
-
-  .lp-tel-cell {
-    border-right: 0;
-    border-bottom: 1px solid var(--hairline);
-  }
-
-  .lp-tel-cell:last-child {
-    border-bottom: 0;
   }
 
   .lp-flow-strip {

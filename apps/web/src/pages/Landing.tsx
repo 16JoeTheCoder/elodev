@@ -282,7 +282,7 @@ export default function Landing() {
   const activeDownloadUrl =
     selectedOs === "linux" ? dl?.deb?.url : dl?.exe?.url;
   const activeDownloadLabel =
-    selectedOs === "linux" ? "Download for Linux (.deb)" : "Download for Windows (.exe)";
+    selectedOs === "linux" ? "Download for Linux" : "Download for Windows";
   const activeSha = selectedOs === "linux" ? dl?.deb?.sha256 : dl?.exe?.sha256;
 
   const offlineNodes = useMemo(() => deriveSkillNodes(SKILL_TREE.nodes, {}, []), []);
@@ -292,10 +292,9 @@ export default function Landing() {
       : offlineNodes;
 
   const problemCountDisplay = st?.problemCount ?? pk?.problemCount ?? 200;
-  const activePackVersion = pk?.activeVersion ?? st?.activePackVersion ?? "v1.0.0";
-  const ratedPlayersDisplay = st ? st.users.toLocaleString() : "Offline-ready";
-  const verifiedSolvesDisplay = st ? st.verifiedSolves.toLocaleString() : "Local + Sync";
-
+  const activePackVersion = pk?.activeVersion ?? st?.activePackVersion ?? "v1.0.1";
+  const ratedPlayersDisplay = st && st.users > 0 ? st.users.toLocaleString() : "Offline-ready";
+  const verifiedSolvesDisplay = st && st.verifiedSolves > 0 ? st.verifiedSolves.toLocaleString() : "Local + Sync";
   const shownHandle = badgeHandle || "your-handle";
   const badgePath = API.badge(shownHandle, badgeStyle);
   const badgeMarkdown = `[![Elodev rating](${PUBLIC_ORIGIN}${badgePath})](${PUBLIC_ORIGIN}/u/${shownHandle})`;
@@ -318,50 +317,18 @@ export default function Landing() {
         <div className="lp-hero-vignette" aria-hidden="true" />
 
         <div className="lp-hero-inner">
-          <span className="lp-kicker">
-            <span className="lp-kicker-dot" aria-hidden="true" />
-            {dl?.version ? `v${dl.version}` : "v1.0.0"} · Bundled Python 3.12 · Offline-First
-          </span>
-
           <h1 ref={headlineRef} className="lp-hero-h1">
             Python practice, rated like chess.
           </h1>
 
           <p className="lp-hero-sub">
-            Solve curated engineering problems in a sharp native desktop IDE. Every passing test suite runs locally in
-            milliseconds and moves a monotonic Elo rating that never drops.
+            Real problems in a quiet desktop editor. Your rating only goes up.
           </p>
-
-          {/* OS Download Switcher with Motion layoutId sliding cyan pill */}
-          <div className="lp-seg" role="tablist" aria-label="Choose installer platform">
-            {(
-              [
-                ["windows", "Windows .exe"],
-                ["linux", "Linux .deb"],
-              ] as const
-            ).map(([osKey, osLabel]) => {
-              const active = selectedOs === osKey;
-              return (
-                <button
-                  key={osKey}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-active={active}
-                  className="lp-seg-btn"
-                  onClick={() => setSelectedOs(osKey)}
-                >
-                  {active && <motion.span layoutId="os-switch-pill" className="lp-seg-pill" transition={CTA_SPRING} />}
-                  <span>{osLabel}</span>
-                </button>
-              );
-            })}
-          </div>
 
           <div className="lp-cta-row">
             <motion.a
               className="lp-btn primary"
-              href={activeDownloadUrl}
+              href={activeDownloadUrl ?? releaseUrl}
               data-dl={activeDownloadUrl ? "ready" : "missing"}
               tabIndex={0}
               whileHover={{ y: -1 }}
@@ -369,14 +336,17 @@ export default function Landing() {
               transition={CTA_SPRING}
             >
               <span>{activeDownloadLabel}</span>
-              <span className="mono" aria-hidden="true">
-                →
-              </span>
             </motion.a>
           </div>
 
           <div className="lp-reassure">
-            <span>No account required · Offline-first</span>
+            <button
+              type="button"
+              className="lp-trust-toggle"
+              onClick={() => setSelectedOs(selectedOs === "linux" ? "windows" : "linux")}
+            >
+              {selectedOs === "linux" ? "On Windows?" : "On Linux?"}
+            </button>
             <button
               type="button"
               className="lp-trust-toggle"
@@ -384,8 +354,7 @@ export default function Landing() {
               aria-controls="binary-trust-strip"
               onClick={() => setTrustOpen((open) => !open)}
             >
-              <span>Binary Trust Strip</span>
-              <span aria-hidden="true">{trustOpen ? "−" : "+"}</span>
+              Install details
             </button>
           </div>
 
@@ -431,26 +400,6 @@ export default function Landing() {
             )}
           </AnimatePresence>
 
-          {/* Live /api/stats telemetry strip with graceful offline fallback */}
-          <div className="lp-telemetry-bar" aria-label="Platform telemetry">
-            <div className="lp-tel-cell">
-              <span className="lp-tel-label">Curated Problem Bank</span>
-              <span className="lp-tel-value tabular-nums">{problemCountDisplay.toLocaleString()} Problems</span>
-              <span className="lp-tel-sub">Build · Debug · Extend tracks</span>
-            </div>
-            <div className="lp-tel-cell">
-              <span className="lp-tel-label">Local Execution Engine</span>
-              <span className="lp-tel-value tabular-nums">&lt;80ms Local Runner</span>
-              <span className="lp-tel-sub">Bundled Python 3.12 · 2.5s loop guard</span>
-            </div>
-            <div className="lp-tel-cell">
-              <span className="lp-tel-label">Monotonic Chess Ladder</span>
-              <span className="lp-tel-value tabular-nums">400–2600+ Elo</span>
-              <span className="lp-tel-sub">
-                {st ? `${st.users.toLocaleString()} rated · ${st.verifiedSolves.toLocaleString()} verified` : "8 titles · rating never drops"}
-              </span>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -554,7 +503,7 @@ export default function Landing() {
               ))}
             </div>
 
-            <div className="mono" style={{ fontSize: 12, color: "var(--ice)" }} aria-live="polite">
+            <div className="mono" style={{ fontSize: 12, color: "var(--ice)" }}>
               &gt; {CODE_STEPS[activeCodeStep]?.detail}
             </div>
 
@@ -622,8 +571,7 @@ export default function Landing() {
               <div>
                 <h2>Live Skill Graph · {skillNodes.length} Python competencies</h2>
                 <p className="lp-tile-sub">
-                  Master prerequisite nodes organically or pass a harder problem to skill-skip ahead. Drag to pan or use
-                  controls to inspect.
+                  Master prerequisite nodes organically or pass a harder problem to skill-skip ahead. Drag to pan.
                 </p>
               </div>
               <span className="lp-tag">INTERACTIVE MAP</span>
@@ -676,10 +624,10 @@ export default function Landing() {
                 aria-label="Elodev handle"
                 placeholder="Enter handle (e.g. your-handle)"
                 value={badgeInput}
-                maxLength={25}
+                maxLength={24}
                 spellCheck={false}
                 autoCapitalize="none"
-                onChange={(e) => setBadgeInput(e.target.value)}
+                onChange={(e) => setBadgeInput(e.target.value.replace(/@/g, ""))}
               />
               <CopyButton text={badgeMarkdown} label="Copy Markdown" />
             </div>

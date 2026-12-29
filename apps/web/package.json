@@ -11,6 +11,8 @@
   "dependencies": {
     "@elodev/contracts": "workspace:*",
     "@elodev/ui": "workspace:*",
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/jetbrains-mono": "^5.2.8",
     "@gsap/react": "^2.1.2",
     "@xyflow/react": "^13.1.0",
     "gsap": "^3.15.1",

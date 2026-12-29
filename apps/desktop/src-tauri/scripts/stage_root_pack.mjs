@@ -3,8 +3,8 @@
  * Stages the bundled problem pack at src-tauri/resources/elodev-core.zip
  * (BUNDLED_PACK_RESOURCE).
  *
- *   1. If the repo root holds one or more `elodev-core-*.zip`, the newest one
- *      (by mtime) is verified and copied.
+ *   1. If ELODEV_PREBUILT_PACK names a zip (absolute, or relative to the repo
+ *      root), it is verified and copied.
  *   2. Otherwise the zip is built from the repo-root problem stack:
  *        manifest.json + packs/** + packages/contracts/src/skill_tree.json (as skill_tree.json)
  *
@@ -112,21 +112,19 @@ function writeIfChanged(bytes) {
 }
 
 function fromPrebuiltZip() {
-  const zips = readdirSync(REPO_ROOT)
-    .filter((n) => /^elodev-core-.*\.zip$/.test(n))
-    .map((n) => ({ n, t: statSync(join(REPO_ROOT, n)).mtimeMs }))
-    .sort((a, b) => b.t - a.t);
-  if (!zips.length) return null;
-  const path = join(REPO_ROOT, zips[0].n);
+  const named = (process.env.ELODEV_PREBUILT_PACK || "").trim();
+  if (!named) return null;
+  const path = resolve(REPO_ROOT, named);
+  if (!existsSync(path)) fail(`ELODEV_PREBUILT_PACK does not exist: ${path}`);
   const bytes = readFileSync(path);
   let entries;
   try {
     entries = unzipSync(new Uint8Array(bytes));
   } catch (e) {
-    return fail(`${zips[0].n} is not a readable zip: ${e.message}`);
+    return fail(`${named} is not a readable zip: ${e.message}`);
   }
-  const manifest = validatePack((p) => entries[p], zips[0].n);
-  log(`using prebuilt ${zips[0].n} (pack ${manifest.version}, ${manifest.problems.length} problems)`);
+  const manifest = validatePack((p) => entries[p], named);
+  log(`using prebuilt ${named} (pack ${manifest.version}, ${manifest.problems.length} problems)`);
   return new Uint8Array(bytes);
 }
 

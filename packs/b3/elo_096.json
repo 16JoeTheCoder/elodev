@@ -18,6 +18,6 @@
   "hints": [
     "Check `SECTION_RE`: it currently rejects dots and hyphens in section names like `[db-primary]` or `[cache.redis]`.",
     "Keys before the first section header should go into `'DEFAULT'` (using `sections.setdefault(...)`), and values should split with `split('=', 1)`.",
-    "In `_apply_renames`, only assign `new_kv[new_key] = val` when `new_key` is not already present."
+    "When a rename targets a key that already exists, think about which value should survive; the existing one must not be overwritten."
   ]
 }

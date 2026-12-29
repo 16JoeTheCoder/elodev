@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { createRequire } from "node:module";
 import { createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -35,6 +36,15 @@ const b64url = (b) => Buffer.from(b).toString("base64url");
 const raw = (id) => {
   const entry = manifest.problems.find((p) => p.id === id);
   return JSON.parse(readFileSync(join(ROOT, entry.path), "utf8"));
+};
+
+// The wrangler calls below block this process for seconds, long enough for the Worker to close idle connections.
+// One turn of the event loop lets fetch notice that before it reuses one and fails with ECONNRESET.
+const plainFetch = globalThis.fetch;
+globalThis.fetch = async (...args) => {
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setImmediate(r));
+  return plainFetch(...args);
 };
 
 let passed = 0;
@@ -177,7 +187,13 @@ async function oauthChecks() {
     await DB.batch(schema.map((q) => DB.prepare(q)));
     const all = async (sql, ...args) => (await DB.prepare(sql).bind(...args).all()).results;
 
-    const call = (path, init = {}) => server.fetch(ORIGIN + path, { redirect: "manual", ...init });
+    // Rate limits have a check of their own; everywhere else they would only get in the way.
+    const noLimits = () => DB.prepare("DELETE FROM rate_limits").run();
+    const call = async (path, init = {}) => {
+      await noLimits();
+      return callLimited(path, init);
+    };
+    const callLimited = (path, init = {}) => server.fetch(ORIGIN + path, { redirect: "manual", ...init });
     const postJson = (path, body, headers = {}) => call(path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
     const cookieOf = (res, name) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
     const start = async (provider, desktop) => {
@@ -258,20 +274,21 @@ async function oauthChecks() {
     await check("web session: hashed in D1, cookie needs our Origin for writes, logout revokes and clears", async () => {
       const res = await signIn("github", github(7, "Web_User", mail("web@x.test")));
       assert.equal(res.headers.get("location"), "/u/web_user");
-      const set = cookieOf(res, "elodev_session");
-      assert.match(set, /^elodev_session=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=7776000$/);
-      const token = set.slice("elodev_session=".length, set.indexOf(";"));
+      const set = cookieOf(res, "__Host-elodev_session");
+      assert.match(set, /^__Host-elodev_session=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=7776000$/);
+      const token = set.slice("__Host-elodev_session=".length, set.indexOf(";"));
       const [row] = await all("SELECT * FROM user_sessions WHERE token_hash = ?1", sha256(token));
       assert.ok(row && row.revoked === 0 && !JSON.stringify(row).includes(token));
       const sync = (headers) => postJson("/api/sync/claim", { deviceId: "d", placementElo: null, items: [] }, headers).then((r) => r.status);
-      const cookie = `elodev_session=${token}`;
+      const cookie = `__Host-elodev_session=${token}`;
       assert.equal(await sync({ cookie, origin: ORIGIN }), 200);
       assert.equal(await sync({ cookie }), 401, "no Origin");
       assert.equal(await sync({ cookie, origin: "https://sandbox.elodev.josefyang.com" }), 401, "sibling subdomain");
       assert.equal(await sync({ cookie, origin: ORIGIN, authorization: "Bearer nope" }), 401, "a bad Bearer must not fall back to the cookie");
       assert.equal(await sync({ authorization: `Bearer ${sha256(token)}` }), 401, "the stored hash is not a credential");
       const out = await postJson("/api/auth/logout", {}, { cookie, origin: ORIGIN });
-      assert.match(cookieOf(out, "elodev_session"), /^elodev_session=; .*Max-Age=0$/);
+      assert.equal(await sync({ cookie: `elodev_session=${token}`, origin: ORIGIN }), 401, "a name a subdomain could plant");
+      assert.match(cookieOf(out, "__Host-elodev_session"), /^__Host-elodev_session=; .*Max-Age=0$/);
       assert.equal(await sync({ cookie, origin: ORIGIN }), 401);
       assert.equal((await all("SELECT revoked FROM user_sessions WHERE token_hash = ?1", sha256(token)))[0].revoked, 1);
     });
@@ -280,7 +297,7 @@ async function oauthChecks() {
       const who = google("desk", "Désk Üser", "desk@x.test");
       const newCode = async () => {
         const res = await signIn("google", who, desktopParams(verifier));
-        assert.equal(cookieOf(res, "elodev_session"), undefined, "a desktop sign-in must not sign the browser in");
+        assert.equal(cookieOf(res, "__Host-elodev_session"), undefined, "a desktop sign-in must not sign the browser in");
         return new URL(res.headers.get("location")).searchParams.get("code");
       };
       const swap = (code, codeVerifier = verifier) => postJson("/api/auth/exchange", { code, codeVerifier });
@@ -305,38 +322,46 @@ async function oauthChecks() {
       assert.equal((await postJson("/api/auth/logout", {}, bearer)).status, 200);
       assert.equal((await sync()).status, 401);
     });
-    await check("sessions slide: renewed for 90 days only below 30 days left, never after expiry", async () => {
+    await check("sessions slide: a web token is replaced, for 90 days, only below 30 days left, never after expiry", async () => {
       const res = await signIn("github", github(8, "slider"));
-      const cookie = cookieOf(res, "elodev_session").split(";")[0];
-      const hash = sha256(cookie.split("=")[1]);
+      let cookie = cookieOf(res, "__Host-elodev_session").split(";")[0];
+      const hashOf = (c) => sha256(c.split("=")[1]);
       const DAY = 86_400_000;
+      const sync = (c) => postJson("/api/sync/claim", { deviceId: "d", placementElo: null, items: [] }, { cookie: c, origin: ORIGIN });
       const useWith = async (daysLeft) => {
-        await DB.prepare("UPDATE user_sessions SET expires_at = ?1 WHERE token_hash = ?2").bind(Date.now() + daysLeft * DAY, hash).run();
-        const r = await postJson("/api/sync/claim", { deviceId: "d", placementElo: null, items: [] }, { cookie, origin: ORIGIN });
-        const [{ expires_at }] = await all("SELECT expires_at FROM user_sessions WHERE token_hash = ?1", hash);
-        return { status: r.status, days: Math.round((expires_at - Date.now()) / DAY), cookie: Boolean(cookieOf(r, "elodev_session")) };
+        await DB.prepare("UPDATE user_sessions SET expires_at = ?1 WHERE token_hash = ?2").bind(Date.now() + daysLeft * DAY, hashOf(cookie)).run();
+        const r = await sync(cookie);
+        const next = cookieOf(r, "__Host-elodev_session")?.split(";")[0] ?? null;
+        const [row] = await all("SELECT expires_at FROM user_sessions WHERE token_hash = ?1", hashOf(next ?? cookie));
+        return { status: r.status, days: Math.round((row.expires_at - Date.now()) / DAY), next };
       };
-      assert.deepEqual(await useWith(31), { status: 200, days: 31, cookie: false });
-      assert.deepEqual(await useWith(29), { status: 200, days: 90, cookie: true });
-      assert.deepEqual(await useWith(-1), { status: 401, days: -1, cookie: false });
+      assert.deepEqual(await useWith(31), { status: 200, days: 31, next: null });
+      const renewed = await useWith(29);
+      assert.deepEqual([renewed.status, renewed.days], [200, 90]);
+      assert.ok(renewed.next && renewed.next !== cookie, "the browser must get a new token");
+      assert.equal((await sync(cookie)).status, 401, "the replaced token is dead");
+      cookie = renewed.next;
+      assert.equal((await sync(cookie)).status, 200);
+      assert.deepEqual(await useWith(-1), { status: 401, days: -1, next: null });
     });
-    await check("accounts link only through an address both providers verified; handles stay unique", async () => {
+    await check("sign-in starts are limited per address: 20 in 10 minutes, then 429 with Retry-After", async () => {
+      await noLimits();
+      const statuses = [];
+      for (let i = 0; i < 21; i++) statuses.push(await callLimited("/api/auth/start/google"));
+      assert.deepEqual(statuses.map((r) => r.status), [...Array(20).fill(302), 429]);
+      assert.ok(Number(statuses[20].headers.get("retry-after")) > 0);
+    });
+    await check("a provider account is its own user: a shared address never links two; handles stay unique", async () => {
       const ada = await webHandle("google", google("ada", "Ada L", "Ada@X.test"));
       assert.equal(ada, "ada-l");
       assert.equal(await webHandle("google", google("ada", "Ada Renamed", "ada@x.test")), ada, "same subject, same user");
       const stranger = async (label, provider, who) => assert.notEqual(await webHandle(provider, who), ada, label);
+      await stranger("verified GitHub address", "github", github(100, "ada-l", mail("ada@x.test")));
       await stranger("GitHub address not verified", "github", github(101, "ada-l", mail("ada@x.test", { verified: false })));
-      await stranger("GitHub address not primary", "github", github(102, "mallory", mail("ada@x.test", { primary: false }), mail("m@x.test")));
       await stranger("same provider, recycled address", "google", google("ada-2", "Ada L", "ada@x.test"));
       const grace = await webHandle("github", github(103, "grace", mail("grace@x.test")));
-      for (const unverified of [false, "true", undefined, 1])
-        assert.notEqual(await webHandle("google", { ...google(`g-${unverified}`, "Grace", "grace@x.test"), email_verified: unverified }), grace, `email_verified: ${unverified}`);
-      assert.equal(await webHandle("google", google("grace-g", "Grace H", "GRACE@x.test")), grace, "verified on both sides");
-      assert.deepEqual(await all("SELECT email FROM oauth_accounts WHERE provider_user_id IN ('101', 'g-false', 'g-true') AND email IS NOT NULL"), [], "unverified addresses are never stored");
-      const resold = await webHandle("github", github(105, "bob", mail("bob@resold.test")));
-      assert.notEqual(await webHandle("google", { ...google("old-owner", "Old Owner", "bob@resold.test"), hd: undefined }), resold, "an address Google does not host");
-      const gmail = await webHandle("github", github(106, "gmailer", mail("g@gmail.com")));
-      assert.equal(await webHandle("google", { ...google("gmailer", "G", "g@gmail.com"), hd: undefined }), gmail);
+      assert.notEqual(await webHandle("google", google("grace-g", "Grace", "grace@x.test")), grace, "verified on both sides");
+      assert.equal(await webHandle("github", github(103, "grace", mail("grace@x.test"))), grace);
       const again = await Promise.all([1, 2, 3].map(() => webHandle("github", github(104, "parallel", mail("p@x.test")))));
       assert.equal(new Set(again).size, 1, "parallel first sign-ins create one user");
       assert.equal(await webHandle("google", google("cjk", "山田", null)), "player");
@@ -451,6 +476,23 @@ async function main() {
     });
   }
 
+  await check("the 0.42.0 migration turns a 0.41 database into the current schema and keeps its rows", () => {
+    const old = spawnSync("git", ["show", "e5a43be:apps/cloud/src/schema.sql"], { cwd: ROOT, encoding: "utf8" });
+    if (old.status !== 0) return console.log("        skipped: the 0.41 commit is not in this clone");
+    const shape = (db) =>
+      db.prepare("SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()
+        .map((o) => [o.type, o.name, o.tbl_name, o.type === "table" ? db.prepare(`SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info('${o.name}') ORDER BY name`).all() : db.prepare(`SELECT name FROM pragma_index_info('${o.name}')`).all()]);
+    const [fresh, upgraded] = [new DatabaseSync(":memory:"), new DatabaseSync(":memory:")];
+    fresh.exec(readFileSync(join(CLOUD, "src/schema.sql"), "utf8"));
+    upgraded.exec(old.stdout);
+    upgraded.exec(`INSERT INTO staging_queue (id, problem_id, payload_json, submitted_by, created_at) VALUES ('s', 'elo_001', '{}', 'mcp', 1);
+      INSERT INTO publish_requests (id, version, release_notes, requested_by, status, created_at) VALUES ('a', '9.9.9', '', 'mcp', 'pending', 1), ('b', '9.9.9', '', 'mcp', 'pending', 2);`);
+    upgraded.exec(readFileSync(join(CLOUD, "migrations/0001_v0.42.0.sql"), "utf8"));
+    assert.deepEqual(shape(upgraded), shape(fresh));
+    assert.deepEqual(upgraded.prepare("SELECT id FROM publish_requests WHERE status = 'pending'").all().map((r) => r.id), ["b"]);
+    upgraded.exec("UPDATE staging_queue SET status = 'publishing' WHERE id = 's'");
+  });
+
   // ───────── 4. Access JWT verification ─────────
   console.log("\n[4] Cloudflare Access verification");
   const jose = await import(pathToFileURL(createRequire(join(CLOUD, "package.json")).resolve("jose")).href);
@@ -490,6 +532,25 @@ async function main() {
     assert.equal(await verifyWith(none), null, "alg none");
     assert.equal(await verifyWith(await mint(good.privateKey), { ...accessEnv, CF_ACCESS_AUD: "" }), null, "unconfigured must fail closed");
     assert.equal(await verifyWith(await mint(good.privateKey), { ...accessEnv, CF_ACCESS_TEAM_DOMAIN: "down.cloudflareaccess.com" }), null, "JWKS outage must fail closed");
+  });
+  await check("/mcp takes an Access service token only when its client id is the configured one", async () => {
+    const service = await new jose.SignJWT({ common_name: "agent.access" }).setProtectedHeader({ alg: "RS256", kid: "k1" }).setSubject("").setIssuer(`https://${team}`).setAudience(aud).setIssuedAt().setExpirationTime("5m").sign(good.privateKey);
+    const human = await mint(good.privateKey);
+    const statusWith = async (token, extra) => {
+      const server = createTestHarness({ root: CLOUD, workers: [{ configPath: "wrangler.jsonc", secrets: { CF_ACCESS_TEAM_DOMAIN: team, CF_ACCESS_AUD: aud, ...extra } }] });
+      try {
+        await server.listen();
+        const r = await server.fetch("https://elodev.josefyang.com/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18", "Cf-Access-Jwt-Assertion": token }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) });
+        await r.text();
+        return r.status;
+      } finally {
+        await server.close();
+      }
+    };
+    assert.equal(await statusWith(service, {}), 401, "no client id configured");
+    assert.equal(await statusWith(service, { CF_ACCESS_SERVICE_CLIENT_ID: "other.access" }), 401, "another service");
+    assert.equal(await statusWith(human, { CF_ACCESS_SERVICE_CLIENT_ID: "agent.access" }), 401, "a person's token");
+    assert.equal(await statusWith(service, { CF_ACCESS_SERVICE_CLIENT_ID: "agent.access" }), 200);
   });
   globalThis.fetch = realFetch;
 
@@ -585,6 +646,7 @@ async function main() {
   // Secrets go in an env file outside the repo, never on a command line.
   const envFile = join(TMP, "worker.env");
   const startWorker = async (bypass) => {
+    const port = await freePort();
     writeFileSync(
       envFile,
       Object.entries({
@@ -595,11 +657,12 @@ async function main() {
         CF_ACCESS_AUD: aud,
         SANDBOX_URL: sandboxUrl,
         DEV_BYPASS_ACCESS: String(bypass),
+        // The bypass refuses to work for a Worker with a public origin.
+        ...(bypass && { PUBLIC_ORIGIN: `http://127.0.0.1:${port}` }),
       })
         .map(([k, v]) => `${k}="${v}"`)
         .join("\n"),
     );
-    const port = await freePort();
     const child = start(process.execPath, [WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(await freePort()), "--persist-to", STATE, "--env-file", envFile, "--show-interactive-dev-session=false"], {
       cwd: CLOUD,
       env: { ...process.env, CI: "1" },
@@ -610,6 +673,9 @@ async function main() {
   };
   const post = (base, path, body, headers = {}) =>
     fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body ?? {}) });
+
+  /** The admin API accepts writes from our own pages only. */
+  const adminPost = (path, body) => post(w.base, path, body, { origin: w.base });
 
   // 6a. Access enforced
   let w = await startWorker(false);
@@ -678,6 +744,15 @@ async function main() {
     assert.deepEqual(again.accepted, [good1.localId]);
     assert.equal(again.profile.totalSolves, 2);
   });
+  await check("a problem solved again counts once; an assisted solve earns no Elo", async () => {
+    const before = await (await fetch(`${w.base}/api/profile/${handle}`)).json();
+    const again = item("elo_001", `${raw("elo_001").reference_solution}\n# again`);
+    const helped = { ...item("elo_004", raw("elo_004").reference_solution), assisted: true };
+    const r = await (await claim([again, helped])).json();
+    assert.deepEqual(new Set(r.accepted), new Set([again.localId, helped.localId]), JSON.stringify(r.rejected));
+    assert.equal(r.profile.totalSolves, 3, "elo_001 must not count twice");
+    assert.equal(r.profile.rating.elo, before.rating.elo);
+  });
   await check("claimed skill-skip credits only the targeted skill and its ancestors", async () => {
     const tree = new Map(C.SKILL_TREE.nodes.map((n) => [n.id, n]));
     const anc = (id) => C.ancestorsOf(C.SKILL_TREE.nodes, id);
@@ -696,6 +771,15 @@ async function main() {
     const state = new Map(r.profile.skills.map((n) => [n.id, n.state]));
     for (const a of anc(pick.s)) assert.ok(["practiced", "mastered"].includes(state.get(a)), a);
     assert.ok(!["practiced", "mastered"].includes(state.get(pick.extra)), `${pick.extra} must not be credited`);
+  });
+  await check("malformed claims are refused, and rapid ones get 429 with Retry-After", async () => {
+    d1("DELETE FROM rate_limits");
+    const broken = await fetch(`${w.base}/api/sync/claim`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${sessionToken}` }, body: "{" });
+    assert.equal(broken.status, 400);
+    const burst = await Promise.all(Array.from({ length: 8 }, () => claim([])));
+    assert.deepEqual(burst.map((r) => r.status).sort(), [200, 200, 200, 200, 200, 429, 429, 429]);
+    assert.ok(Number(burst.find((r) => r.status === 429).headers.get("retry-after")) > 0);
+    d1("DELETE FROM rate_limits");
   });
   await check("logout revokes the desktop session at once", async () => {
     assert.equal((await claim([])).status, 200);
@@ -742,6 +826,12 @@ async function main() {
     assert.equal(r.status, 200);
     assert.match(await r.text(), /<div id="root">/);
   });
+  await check("admin writes need our own Origin and valid JSON", async () => {
+    for (const headers of [{}, { origin: "https://evil.test" }, { origin: "null" }])
+      assert.equal((await post(w.base, "/api/admin/publish", { version: "9.9.9" }, headers)).status, 403, JSON.stringify(headers));
+    const broken = await fetch(`${w.base}/api/admin/rollback`, { method: "POST", headers: { origin: w.base }, body: '{"version":' });
+    assert.equal(broken.status, 400, "broken JSON must not mean 'roll back to the previous one'");
+  });
   await check("MCP lists exactly the 4 tools", async () => {
     const { tools } = await rpc("tools/list", {});
     assert.deepEqual(tools.map((t) => t.name).sort(), ["get_catalog_summary", "manage_skills_tree", "publish_pack", "stage_and_verify_problems"]);
@@ -753,16 +843,17 @@ async function main() {
     assert.equal((await tool("manage_skills_tree", { action: "update", id: "decorators", prereqs: ["nope"] })).error, "invalid_tree");
   });
   await check("PIN: 5 wrong attempts lock out even the right PIN; only a salted hash is stored", async () => {
-    assert.equal((await post(w.base, "/api/admin/pin/set", { pin: "12345" })).status, 400);
-    assert.equal((await post(w.base, "/api/admin/pin/set", { pin: PIN })).status, 200);
+    assert.equal((await adminPost("/api/admin/pin/arm")).status, 409, "nothing to arm yet");
+    assert.equal((await adminPost("/api/admin/pin/set", { pin: "12345" })).status, 400);
+    assert.equal((await adminPost("/api/admin/pin/set", { pin: PIN })).status, 200);
     const [row] = d1("SELECT pin_hash, pin_salt FROM admin_settings WHERE key = 'mcp_pin'");
     assert.match(row.pin_hash, /^[0-9a-f]{64}$/);
     assert.match(row.pin_salt, /^[0-9a-f]{32}$/);
     assert.notEqual(row.pin_hash, sha256(PIN));
-    const publish = (pin) => tool("publish_pack", { version: "1.0.1", release_notes: "smoke", force_pin: pin });
+    const publish = (pin) => tool("publish_pack", { version: "1.0.2", release_notes: "smoke", force_pin: pin });
     const burst = await Promise.all(Array.from({ length: 12 }, () => publish(WRONG)));
     assert.equal(burst.filter((r) => r.pin === "invalid_pin").length, 4, "parallel guesses must share one limit");
-    assert.equal((await post(w.base, "/api/admin/pin/reset-lockout")).status, 200);
+    assert.equal((await adminPost("/api/admin/pin/reset-lockout")).status, 200);
     for (let i = 1; i <= 5; i++) {
       const r = await publish(WRONG);
       assert.equal(r.published, false);
@@ -778,14 +869,14 @@ async function main() {
     const by = Object.fromEntries(staged.staged.map((s) => [s.id, s]));
     assert.equal(by.elo_201.verifyPassed, true, JSON.stringify(staged));
     assert.equal(by.elo_202.verifyPassed, false);
-    assert.equal((await post(w.base, `/api/admin/queue/${by.elo_201.stagingId}/approve`)).status, 200);
-    assert.equal((await post(w.base, `/api/admin/queue/${by.elo_202.stagingId}/approve`)).status, 409);
-    assert.equal((await post(w.base, "/api/admin/pin/reset-lockout")).status, 200);
-    const out = await tool("publish_pack", { version: "1.0.1", release_notes: "smoke", force_pin: PIN });
+    assert.equal((await adminPost(`/api/admin/queue/${by.elo_201.stagingId}/approve`)).status, 200);
+    assert.equal((await adminPost(`/api/admin/queue/${by.elo_202.stagingId}/approve`)).status, 409);
+    assert.equal((await adminPost("/api/admin/pin/reset-lockout")).status, 200);
+    const out = await tool("publish_pack", { version: "1.0.2", release_notes: "smoke", force_pin: PIN });
     assert.equal(out.published, true, JSON.stringify(out));
-    const [rel] = d1("SELECT sha256, is_active, problem_count FROM pack_releases WHERE version = '1.0.1'");
+    const [rel] = d1("SELECT sha256, is_active, problem_count FROM pack_releases WHERE version = '1.0.2'");
     assert.deepEqual([rel.is_active, rel.problem_count], [1, 201]);
-    const zip = new Uint8Array(await (await fetch(`${w.base}/api/packs/download/1.0.1`)).arrayBuffer());
+    const zip = new Uint8Array(await (await fetch(`${w.base}/api/packs/download/1.0.2`)).arrayBuffer());
     assert.equal(sha256(zip), rel.sha256);
     const files = unzipSync(zip);
     const m = JSON.parse(strFromU8(files["manifest.json"]));
@@ -799,27 +890,41 @@ async function main() {
     assert.equal(staged.length, 2);
     for (const s of staged)
       for (const [act, body] of [["approve", {}], ["reject", { reason: "changed my mind" }]]) {
-        const r = await post(w.base, `/api/admin/queue/${s.stagingId}/${act}`, body);
+        const r = await adminPost(`/api/admin/queue/${s.stagingId}/${act}`, body);
         assert.equal(r.status, 200, `${act} ${JSON.stringify(s)}: ${await r.text()}`);
       }
-    const r = await post(w.base, "/api/admin/publish", { version: "1.0.2", releaseNotes: "after withdrawal" });
+    const r = await adminPost("/api/admin/publish", { version: "1.0.3", releaseNotes: "after withdrawal" });
     assert.equal(r.status, 200, await r.clone().text());
-    const files = unzipSync(new Uint8Array(await (await fetch(`${w.base}/api/packs/download/1.0.2`)).arrayBuffer()));
+    const files = unzipSync(new Uint8Array(await (await fetch(`${w.base}/api/packs/download/1.0.3`)).arrayBuffer()));
     const m = JSON.parse(strFromU8(files["manifest.json"]));
     assert.equal(m.total_problems, 201);
     assert.equal(m.problems.find((x) => x.id === "elo_002").title, raw("elo_002").title);
   });
+  await check("a publish that fails in D1 after the upload leaves no pack behind and frees its items", async () => {
+    const p = { ...raw("elo_001"), id: "elo_204", slug: "smoke-stranded", title: "Stranded" };
+    const { staged } = await tool("stage_and_verify_problems", { problems: [p] });
+    assert.equal((await adminPost(`/api/admin/queue/${staged[0].stagingId}/approve`)).status, 200);
+    d1("CREATE TRIGGER smoke_fail BEFORE INSERT ON pack_releases WHEN NEW.version = '1.0.9' BEGIN SELECT RAISE(ABORT, 'simulated'); END");
+    assert.equal((await adminPost("/api/admin/publish", { version: "1.0.9", releaseNotes: "" })).status, 500);
+    d1("DROP TRIGGER smoke_fail");
+    const stored = (v) => spawnSync(process.execPath, [WRANGLER, "r2", "object", "get", `elodev-packs/packs/elodev-core-${v}.zip`, "--local", "--persist-to", STATE, "--file", join(TMP, "probe.zip")], { cwd: CLOUD, encoding: "utf8", env: { ...process.env, CI: "1" } }).status === 0;
+    assert.equal(stored("1.0.3"), true);
+    assert.equal(stored("1.0.9"), false, "orphaned pack");
+    assert.deepEqual(d1("SELECT status FROM staging_queue WHERE problem_id = 'elo_204'"), [{ status: "approved" }]);
+    assert.equal((await (await fetch(`${w.base}/api/packs/manifest.json?t=9`)).json()).activeVersion, "1.0.3");
+    assert.equal((await adminPost(`/api/admin/queue/${staged[0].stagingId}/reject`, { reason: "smoke" })).status, 200);
+  });
   await check("1-click rollback restores the previous release as the single active one", async () => {
-    const r = await post(w.base, "/api/admin/rollback", { version: manifest.version });
+    const r = await adminPost("/api/admin/rollback", { version: manifest.version });
     assert.equal(r.status, 200);
     assert.deepEqual(d1("SELECT version FROM pack_releases WHERE is_active = 1"), [{ version: manifest.version }]);
     const idx = await (await fetch(`${w.base}/api/packs/manifest.json?t=1`)).json();
     assert.equal(idx.activeVersion, manifest.version);
     assert.deepEqual(d1("SELECT COUNT(*) AS n, SUM(id = 'elo_201') AS bad FROM problems_live"), [{ n: 200, bad: 0 }]);
     // The withdrawn release must not leak into the next one, but can itself be reactivated.
-    assert.equal((await post(w.base, "/api/admin/publish", { version: "1.0.3", releaseNotes: "after rollback" })).status, 200);
-    assert.deepEqual(d1("SELECT problem_count AS n FROM pack_releases WHERE version = '1.0.3'"), [{ n: 200 }]);
-    assert.equal((await post(w.base, "/api/admin/rollback", { version: "1.0.2" })).status, 200);
+    assert.equal((await adminPost("/api/admin/publish", { version: "1.0.4", releaseNotes: "after rollback" })).status, 200);
+    assert.deepEqual(d1("SELECT problem_count AS n FROM pack_releases WHERE version = '1.0.4'"), [{ n: 200 }]);
+    assert.equal((await adminPost("/api/admin/rollback", { version: "1.0.3" })).status, 200);
     assert.deepEqual(d1("SELECT COUNT(*) AS n FROM problems_live"), [{ n: 201 }]);
     assert.ok(d1("SELECT COUNT(*) AS n FROM skills_tree WHERE json_valid(prereqs_json)")[0].n > 10);
   });

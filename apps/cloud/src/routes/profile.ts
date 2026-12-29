@@ -1,6 +1,7 @@
 import {
   BADGE_DEFS,
   SKILL_TREE,
+  computePeakStreakDays,
   computeRating,
   computeStreakDays,
   deriveSkillNodes,
@@ -55,6 +56,7 @@ interface SolveRow {
   skip_attempt: number;
   skill_id: string | null;
   solved_at: number;
+  assisted: number;
 }
 
 async function loadProblemSkills(env: Env, ids: string[]): Promise<Map<string, string[]>> {
@@ -82,7 +84,7 @@ export async function recomputeUser(env: Env, userId: string): Promise<void> {
   if (!user) return;
 
   const { results } = await env.DB.prepare(
-    "SELECT problem_id, problem_elo, mode, grade, skip_attempt, skill_id, solved_at FROM verified_solves WHERE user_id = ?1",
+    "SELECT problem_id, problem_elo, mode, grade, skip_attempt, skill_id, solved_at, assisted FROM verified_solves WHERE user_id = ?1",
   )
     .bind(userId)
     .all<SolveRow>();
@@ -93,6 +95,7 @@ export async function recomputeUser(env: Env, userId: string): Promise<void> {
     problemElo: s.problem_elo,
     grade: s.grade,
     skipAttempt: s.skip_attempt === 1,
+    assisted: s.assisted === 1,
   }));
   const rating = computeRating(user.placement_elo, rated);
   const visible = Math.max(user.visible_elo, rating.elo);
@@ -110,12 +113,9 @@ export async function recomputeUser(env: Env, userId: string): Promise<void> {
   const masteredCount = nodes.filter((n) => n.state === "mastered").length;
 
   const solvesByMode = emptyModeCounts();
-  for (const s of solves) if (s.mode in solvesByMode) solvesByMode[s.mode]++;
+  for (const mode of MODES) solvesByMode[mode] = new Set(solves.filter((s) => s.mode === mode).map((s) => s.problem_id)).size;
   const now = Date.now();
-  const streakDays = computeStreakDays(
-    solves.map((s) => new Date(s.solved_at).toISOString()),
-    new Date(now).toISOString(),
-  );
+  const solvedAt = solves.map((s) => new Date(s.solved_at).toISOString());
 
   const { results: badgeRows } = await env.DB.prepare("SELECT badge_id, earned_at FROM user_badges WHERE user_id = ?1")
     .bind(userId)
@@ -127,7 +127,10 @@ export async function recomputeUser(env: Env, userId: string): Promise<void> {
     solvesByMode,
     masteredCount,
     peakElo: peak,
-    streakDays,
+    streakDays: computeStreakDays(solvedAt, new Date(now).toISOString()),
+    peakStreakDays: computePeakStreakDays(solvedAt),
+    provisional: rating.provisional,
+    skillCount: defs.length,
   }, earnedAt);
 
   const stmts: D1PreparedStatement[] = [];
@@ -193,7 +196,7 @@ export async function buildPublicProfile(env: Env, handle: string): Promise<Publ
     env.DB.prepare("SELECT badge_id, earned_at FROM user_badges WHERE user_id = ?1")
       .bind(user.id)
       .all<{ badge_id: string; earned_at: number }>(),
-    env.DB.prepare("SELECT mode, COUNT(*) AS n FROM verified_solves WHERE user_id = ?1 GROUP BY mode")
+    env.DB.prepare("SELECT mode, COUNT(DISTINCT problem_id) AS n FROM verified_solves WHERE user_id = ?1 GROUP BY mode")
       .bind(user.id)
       .all<{ mode: ProblemMode; n: number }>(),
     env.DB.prepare(
@@ -205,7 +208,7 @@ export async function buildPublicProfile(env: Env, handle: string): Promise<Publ
       .all<{ problem_id: string; title: string; problem_elo: number; mode: ProblemMode; solved_at: number }>(),
     env.DB.prepare(
       `SELECT DISTINCT strftime('%Y-%m-%d', solved_at / 1000, 'unixepoch') AS day
-         FROM verified_solves WHERE user_id = ?1 ORDER BY day DESC LIMIT 400`,
+         FROM verified_solves WHERE user_id = ?1 ORDER BY day DESC`,
     )
       .bind(user.id)
       .all<{ day: string }>(),
@@ -225,13 +228,16 @@ export async function buildPublicProfile(env: Env, handle: string): Promise<Publ
   const solvesByMode = emptyModeCounts();
   for (const m of modeRes.results ?? []) if (MODES.includes(m.mode)) solvesByMode[m.mode] = m.n;
   const now = new Date().toISOString();
-  const streakDays = computeStreakDays((dayRes.results ?? []).map((d) => `${d.day}T12:00:00Z`), now);
+  const days = (dayRes.results ?? []).map((d) => d.day);
   const badges: BadgeData[] = evaluateBadges(BADGE_DEFS, {
     totalSolves: user.total_solves,
     solvesByMode,
     masteredCount: user.mastered_count,
     peakElo: user.peak_elo,
-    streakDays,
+    streakDays: computeStreakDays(days, now),
+    peakStreakDays: computePeakStreakDays(days),
+    provisional: user.provisional === 1,
+    skillCount: defs.length,
   }, earnedAt);
 
   return {

@@ -34,8 +34,10 @@ node ../../scripts/seed_root_pack.mjs --remote
 ```
 `ADMIN_MCP_TOKEN`: 16+ characters.
 
+A database created before v0.42.0 must run `npx wrangler d1 execute elodev --remote --file migrations/0001_v0.42.0.sql` once, before deploying the Worker (fresh databases need only `schema.sql`).
+
 ## 5. Desktop
-Set Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (back it up) and `..._PASSWORD`, then push tag `v1.0.0` to `16JoeTheCoder/elodev`.
+Set Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (back it up) and `..._PASSWORD`, then push tag `v0.42.0` to `16JoeTheCoder/elodev`.
 
 ## Known limits
 - A submission can fake its own pass.

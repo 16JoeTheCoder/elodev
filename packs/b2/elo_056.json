@@ -17,7 +17,7 @@
   "tests_py": "from solution import evaluate_enrollment\n\n\ndef test_enrollment_categories_and_case_normalization():\n    catalog = {\n        \"CS101\": set(),\n        \"cs102\": {\"CS101\"},\n        \"CS201\": {\"CS102\", \"MATH101\"},\n        \"MATH101\": set(),\n    }\n    res = evaluate_enrollment(\n        catalog,\n        completed_courses={\" cs101 \", \"cs102\"},\n        requested_courses=[\"cs101\", \"MATH101\", \"cs201\", \"BIO999\", \"CS201\"],\n    )\n    assert res[\"eligible\"] == [\"MATH101\"]\n    assert res[\"already_completed\"] == [\"CS101\"]\n    assert res[\"blocked\"] == {\"CS201\": [\"MATH101\"]}\n    assert res[\"unknown\"] == [\"BIO999\"]\n\n\ndef test_course_with_no_prereqs_when_student_has_other_courses():\n    catalog = {\"ART100\": set(), \"CS101\": set()}\n    res = evaluate_enrollment(catalog, {\"CS101\"}, [\"ART100\"])\n    assert res[\"eligible\"] == [\"ART100\"]\n    assert res[\"blocked\"] == {}\n\n\ndef test_all_prereqs_satisfied():\n    catalog = {\"CS300\": {\"CS101\", \"CS201\"}}\n    res = evaluate_enrollment(catalog, {\"CS101\", \"CS201\", \"ENG100\"}, [\"CS300\"])\n    assert res[\"eligible\"] == [\"CS300\"]\n    assert res[\"blocked\"] == {}\n",
   "hints": [
     "Uppercase course codes inside `normalize_code` so `'cs101'` and `'CS101'` match.",
-    "Check `if course in completed:` before checking prerequisites so retakes go into `already_completed`.",
+    "Order your checks: decide whether a course was already taken before you look at its prerequisites.",
     "Eligibility requires `prereqs.issubset(completed)` and missing courses are `prereqs - completed`."
   ]
 }

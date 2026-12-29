@@ -10,6 +10,18 @@ const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_PREFIX = 6_000;
 const MAX_SUFFIX = 2_000;
 const MAX_GHOST_LINES = 8;
+/** Control tokens of the model: generation ends at any of them, and none may reach the editor. */
+const CONTROL_TOKENS = [
+  "<|endoftext|>",
+  "<|fim_prefix|>",
+  "<|fim_middle|>",
+  "<|fim_suffix|>",
+  "<|fim_pad|>",
+  "<|repo_name|>",
+  "<|file_sep|>",
+  "<|im_start|>",
+  "<|im_end|>",
+];
 
 interface Ghost {
   pos: number;
@@ -95,7 +107,7 @@ function cursorEligible(state: EditorState): number | null {
 
 function cleanCompletion(raw: string, after: string): string {
   let text = raw.replace(/\r\n/g, "\n");
-  for (const token of ["<|endoftext|>", "<|fim_pad|>", "<|fim_middle|>", "<|fim_suffix|>", "<|file_sep|>"]) {
+  for (const token of CONTROL_TOKENS) {
     const at = text.indexOf(token);
     if (at >= 0) text = text.slice(0, at);
   }
@@ -105,6 +117,22 @@ function cleanCompletion(raw: string, after: string): string {
   const closers = after.trim();
   if (closers && text.endsWith(closers)) text = text.slice(0, text.length - closers.length).replace(/\s+$/, "");
   return text;
+}
+
+/** Text around the cursor. Long documents are cut at line breaks, never in the middle of a line. */
+function contextAround(state: EditorState, pos: number): { prefix: string; suffix: string } {
+  const { doc } = state;
+  let from = Math.max(0, pos - MAX_PREFIX);
+  if (from > 0) {
+    const line = doc.lineAt(from);
+    if (line.from !== from && line.to < pos) from = line.to + 1;
+  }
+  let to = Math.min(doc.length, pos + MAX_SUFFIX);
+  if (to < doc.length) {
+    const line = doc.lineAt(to);
+    if (line.to !== to && line.from > pos) to = line.from;
+  }
+  return { prefix: doc.sliceString(from, pos), suffix: doc.sliceString(pos, to) };
 }
 
 function fimPlugin(enabled: () => boolean) {
@@ -148,8 +176,7 @@ function fimPlugin(enabled: () => boolean) {
         const pos = cursorEligible(state);
         if (pos === null) return;
 
-        const prefix = state.sliceDoc(Math.max(0, pos - MAX_PREFIX), pos);
-        const suffix = state.sliceDoc(pos, Math.min(state.doc.length, pos + MAX_SUFFIX));
+        const { prefix, suffix } = contextAround(state, pos);
         const controller = new AbortController();
         this.controller = controller;
         // A slow (cold-loading) model is not "offline": time out quietly without backoff.
@@ -165,7 +192,7 @@ function fimPlugin(enabled: () => boolean) {
               prompt: `<|fim_prefix|>${prefix}<|fim_suffix|>${suffix}<|fim_middle|>`,
               raw: true,
               stream: false,
-              options: { num_predict: 64, temperature: 0.1, stop: ["<|endoftext|>", "<|fim_pad|>", "\n\n\n"] },
+              options: { num_predict: 64, temperature: 0.1, stop: [...CONTROL_TOKENS, "\n\n\n"] },
             }),
           });
           if (!res.ok) {
@@ -223,7 +250,7 @@ export function dismissFimGhost(view: EditorView): boolean {
 }
 
 /**
- * Opt-in Ollama fill-in-the-middle ghost text. 150ms debounce, in-flight
+ * Optional Ollama fill-in-the-middle ghost text. 150ms debounce, in-flight
  * requests aborted on every keystroke, Tab accepts, Esc or any edit dismisses,
  * silent 30s backoff when Ollama is unreachable.
  */

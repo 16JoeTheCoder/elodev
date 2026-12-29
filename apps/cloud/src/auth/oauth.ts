@@ -86,9 +86,9 @@ export async function beginOAuth(env: Env, provider: OAuthProvider, desktop: Des
     state,
     code_challenge: base64Url(await sha256Bytes(verifier)),
     code_challenge_method: "S256",
-    // Always show the account picker: a link someone else made must not sign in silently.
-    prompt: "select_account",
   });
+  // Always show Google's account picker: a link someone else made must not sign in silently.
+  if (provider === "google") query.set("prompt", "select_account");
   return {
     url: `${authorizeUrl}?${query}`,
     cookie: `${STATE_COOKIE}=${state}; ${STATE_COOKIE_ATTRS}; Max-Age=${STATE_TTL_MS / 1000}`,
@@ -136,7 +136,9 @@ async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
-const httpsUrl = (v: unknown): string | null => (typeof v === "string" && v.startsWith("https://") ? v : null);
+const MAX_URL_LENGTH = 2048;
+const httpsUrl = (v: unknown): string | null =>
+  typeof v === "string" && v.length <= MAX_URL_LENGTH && v.startsWith("https://") ? v : null;
 
 async function identifyGoogle(accessToken: string): Promise<ProviderIdentity> {
   const u = (await fetchJson("https://openidconnect.googleapis.com/v1/userinfo", {
@@ -147,7 +149,7 @@ async function identifyGoogle(accessToken: string): Promise<ProviderIdentity> {
   const name = text(u["name"]);
   const email = text(u["email"])?.toLowerCase() ?? "";
   // Google hosts Gmail and Workspace (`hd`) addresses. Any other address was checked once, at sign-up,
-  // and may belong to someone else by now, so it must not open an existing account.
+  // and may belong to someone else by now, so it is not recorded as verified.
   const current = email.endsWith("@gmail.com") || text(u["hd"]) !== null;
   return {
     subject,
@@ -215,22 +217,6 @@ function findAccount(env: Env, provider: OAuthProvider, subject: string): Promis
     .first<SignedInUser>();
 }
 
-/**
- * The one user who already proved this address with a different provider. Someone holding the same
- * address under another account of the *same* provider is a different person (recycled addresses).
- */
-async function findByVerifiedEmail(env: Env, provider: OAuthProvider, email: string): Promise<SignedInUser | null> {
-  const { results } = await env.DB.prepare(
-    `SELECT DISTINCT u.id, u.handle FROM oauth_accounts a JOIN users u ON u.id = a.user_id
-      WHERE a.email = ?1
-        AND NOT EXISTS (SELECT 1 FROM oauth_accounts b WHERE b.user_id = a.user_id AND b.provider = ?2)
-      LIMIT 2`,
-  )
-    .bind(email, provider)
-    .all<SignedInUser>();
-  return results.length === 1 ? results[0]! : null;
-}
-
 /** Public handle suggestion: ^[a-z0-9_-]{3,24}$. */
 export function slugHandle(hint: string | null): string {
   const slug = (hint ?? "")
@@ -243,13 +229,16 @@ export function slugHandle(hint: string | null): string {
   return slug.length >= 3 ? slug : "player";
 }
 
-/** Finds, links or creates the user behind a provider identity. */
+/**
+ * Finds or creates the user behind a provider identity. A shared email never links two providers:
+ * whoever controls the address at one provider must not get into the account opened with the other.
+ */
 export async function resolveUser(env: Env, provider: OAuthProvider, who: ProviderIdentity): Promise<SignedInUser> {
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
   const displayName = (who.displayName ?? "Elodev user").slice(0, 80);
-  const insertAccount = (userId: string, verb: "INSERT" | "INSERT OR IGNORE") =>
-    env.DB.prepare(`${verb} INTO oauth_accounts (provider, provider_user_id, user_id, email, created_at) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(
+  const insertAccount = (userId: string) =>
+    env.DB.prepare(`INSERT INTO oauth_accounts (provider, provider_user_id, user_id, email, created_at) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(
       provider,
       who.subject,
       userId,
@@ -257,17 +246,10 @@ export async function resolveUser(env: Env, provider: OAuthProvider, who: Provid
       createdAt,
     );
 
-  let user = await findAccount(env, provider, who.subject);
-  if (!user && who.verifiedEmail) {
-    const owner = await findByVerifiedEmail(env, provider, who.verifiedEmail);
-    if (owner) {
-      await insertAccount(owner.id, "INSERT OR IGNORE").run();
-      user = await findAccount(env, provider, who.subject);
-    }
-  }
+  const user = await findAccount(env, provider, who.subject);
   if (user) {
     await env.DB.batch([
-      env.DB.prepare("UPDATE oauth_accounts SET email = ?1 WHERE provider = ?2 AND provider_user_id = ?3").bind(who.verifiedEmail, provider, who.subject),
+      env.DB.prepare("UPDATE oauth_accounts SET email = COALESCE(?1, email) WHERE provider = ?2 AND provider_user_id = ?3").bind(who.verifiedEmail, provider, who.subject),
       env.DB.prepare("UPDATE users SET display_name = ?1, avatar_url = ?2, updated_at = ?3 WHERE id = ?4").bind(displayName, who.avatarUrl, now, user.id),
     ]);
     return user;
@@ -284,7 +266,7 @@ export async function resolveUser(env: Env, provider: OAuthProvider, who: Provid
           `INSERT INTO users (id, handle, display_name, avatar_url, auth_provider, auth_subject, created_at, updated_at)
            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)`,
         ).bind(created.id, created.handle, displayName, who.avatarUrl, provider, `${provider}:${who.subject}`, now),
-        insertAccount(created.id, "INSERT"),
+        insertAccount(created.id),
       ]);
       return created;
     } catch (e) {

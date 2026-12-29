@@ -1,6 +1,6 @@
 {
   "name": "@elodev/desktop",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,8 @@
   "dependencies": {
     "@elodev/contracts": "workspace:*",
     "@elodev/ui": "workspace:*",
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/jetbrains-mono": "^5.2.8",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "@tauri-apps/plugin-process": "^2.4.0",
@@ -28,6 +30,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
+    "react-resizable-panels": "^4.0.0",
     "@xyflow/react": "^13.1.0"
   },
   "devDependencies": {
