@@ -2,10 +2,26 @@ import { completionStatus } from "@codemirror/autocomplete";
 import { Prec, StateEffect, StateField, type EditorState, type Extension, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
-const OLLAMA_URL = "http://127.0.0.1:11434/api/generate";
-const MODEL = "qwen2.5-coder:0.5b-base";
+export interface FimConfig {
+  /** Ollama base URL, without a trailing slash. Automatic probes are loopback only. */
+  baseUrl: string;
+  /** FIM model for inline ghost text. Kept separate from the agent chat model (P2-1). */
+  model: string;
+}
+
+/** Defaults for inline fill-in-the-middle ghost text. */
+export const DEFAULT_FIM_CONFIG: FimConfig = {
+  baseUrl: "http://127.0.0.1:11434",
+  model: "qwen2.5-coder:0.5b-base",
+};
+export const OLLAMA_BASE_URL = DEFAULT_FIM_CONFIG.baseUrl;
+export const FIM_MODEL = DEFAULT_FIM_CONFIG.model;
+const OLLAMA_URL = `${OLLAMA_BASE_URL}/api/generate`;
+const MODEL = FIM_MODEL;
 const DEBOUNCE_MS = 150;
 const OFFLINE_BACKOFF_MS = 30_000;
+const STATUS_FETCH_TIMEOUT_MS = 2_000;
+const STATUS_CACHE_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_PREFIX = 6_000;
 const MAX_SUFFIX = 2_000;
@@ -92,6 +108,115 @@ const ghostField = StateField.define<Ghost | null>({
 
 /** Module-wide offline backoff shared by every editor instance. */
 let offlineUntil = 0;
+
+export type FimStatus =
+  | { state: "ready"; baseUrl: string; model: string }
+  | { state: "model-missing"; baseUrl: string; model: string }
+  | { state: "unreachable"; baseUrl: string; model: string; nonLoopback?: boolean };
+
+let fimStatusCache: { key: string; at: number; status: FimStatus } | null = null;
+let fimStatusBackoffUntil = 0;
+let fimStatusInFlight: { key: string; promise: Promise<FimStatus> } | null = null;
+
+/** Automatic probes never leave the machine. */
+export function isLoopbackOllamaUrl(baseUrl: string): boolean {
+  try {
+    const url = new URL(baseUrl);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    const host = url.hostname.toLowerCase();
+    return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.trim().replace(/\/+$/, "");
+}
+
+function hasFimModel(names: string[], model: string): boolean {
+  return names.some(
+    (name) => name === model || (!model.includes(":") && (name === `${model}:latest` || name.startsWith(`${model}:`))),
+  );
+}
+
+function markFimUnreachable(baseUrl: string, model: string, key: string): FimStatus {
+  const status: FimStatus = { state: "unreachable", baseUrl, model };
+  const at = Date.now();
+  fimStatusCache = { key, at, status };
+  fimStatusBackoffUntil = at + OFFLINE_BACKOFF_MS;
+  offlineUntil = Math.max(offlineUntil, fimStatusBackoffUntil);
+  return status;
+}
+
+async function probeFimStatus(baseUrl: string, model: string, key: string): Promise<FimStatus> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), STATUS_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${baseUrl}/api/tags`, { method: "GET", signal: controller.signal });
+    if (!res.ok) return markFimUnreachable(baseUrl, model, key);
+    const body: unknown = await res.json();
+    const models =
+      body && typeof body === "object" && Array.isArray((body as { models?: unknown }).models)
+        ? (body as { models: unknown[] }).models
+        : [];
+    const names: string[] = [];
+    for (const entry of models) {
+      if (!entry || typeof entry !== "object") continue;
+      const record = entry as { name?: unknown; model?: unknown };
+      if (typeof record.name === "string") names.push(record.name);
+      if (typeof record.model === "string") names.push(record.model);
+    }
+    const ready = hasFimModel(names, model);
+    fimStatusBackoffUntil = 0;
+    if (ready) offlineUntil = 0;
+    const status: FimStatus = ready
+      ? { state: "ready", baseUrl, model }
+      : { state: "model-missing", baseUrl, model };
+    fimStatusCache = { key, at: Date.now(), status };
+    return status;
+  } catch {
+    return markFimUnreachable(baseUrl, model, key);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Lazy, non-blocking Ollama status check for ghost text: asks `/api/tags` whether
+ * the FIM model is installed. Never called on startup; results are cached briefly,
+ * an unreachable endpoint keeps the silent 30s backoff, and non-loopback URLs are
+ * never probed automatically.
+ */
+export function checkFimStatus(
+  config: FimConfig = DEFAULT_FIM_CONFIG,
+  options: { force?: boolean } = {},
+): Promise<FimStatus> {
+  const baseUrl = normalizeBaseUrl(config.baseUrl);
+  const model = config.model;
+  if (!isLoopbackOllamaUrl(baseUrl)) {
+    return Promise.resolve({ state: "unreachable", baseUrl, model, nonLoopback: true });
+  }
+  const key = `${baseUrl}\n${model}`;
+  const now = Date.now();
+  if (!options.force && fimStatusCache && fimStatusCache.key === key) {
+    const fresh = now - fimStatusCache.at < STATUS_CACHE_MS;
+    const backingOff = fimStatusCache.status.state === "unreachable" && now < fimStatusBackoffUntil;
+    if (fresh || backingOff) return Promise.resolve(fimStatusCache.status);
+  }
+  if (fimStatusInFlight && fimStatusInFlight.key === key) return fimStatusInFlight.promise;
+  const promise = probeFimStatus(baseUrl, model, key);
+  fimStatusInFlight = { key, promise };
+  promise.then(
+    () => {
+      if (fimStatusInFlight?.promise === promise) fimStatusInFlight = null;
+    },
+    () => {
+      if (fimStatusInFlight?.promise === promise) fimStatusInFlight = null;
+    },
+  );
+  return promise;
+}
 
 function cursorEligible(state: EditorState): number | null {
   const sel = state.selection.main;

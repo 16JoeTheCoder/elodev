@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { EditorState, Transaction } from "@codemirror/state";
@@ -17,7 +17,7 @@ import {
 import { invoke } from "../../ipc";
 import SpoilerHintsDrawer from "../hints/SpoilerHintsDrawer";
 import { applyEditorPrefs, applyEditorTheme, createEditorExtensions, programmaticChange } from "./cmSetup";
-import { dismissFimGhost } from "./fimClient";
+import { checkFimStatus, DEFAULT_FIM_CONFIG, dismissFimGhost, type FimStatus } from "./fimClient";
 import RunPanel, { summarize } from "./RunPanel";
 import ActionBar, { type MenuItem } from "./ActionBar";
 import ReferenceDiffModal from "./ReferenceDiffModal";
@@ -120,6 +120,12 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
   const [startedAt, setStartedAt] = useState(() => performance.now());
   const [solvedAt, setSolvedAt] = useState<number | null>(null);
   const [reference, setReference] = useState<{ title: string; userCode: string; referenceCode: string } | null>(null);
+  const [fimStatus, setFimStatus] = useState<FimStatus | null>(null);
+  const [fimChecking, setFimChecking] = useState(false);
+  const [fimSetupOpen, setFimSetupOpen] = useState(false);
+  const fimCheckSeqRef = useRef(0);
+  const ghostEnabledRef = useRef(prefs.fimGhostText);
+  ghostEnabledRef.current = prefs.fimGhostText;
 
   const loadedIdRef = useRef(problem.id);
   const problemIdRef = useRef(problem.id);
@@ -470,6 +476,7 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
     if (!shortcutsOn) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.shiftKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && !e.altKey && e.key === "Enter") {
         e.preventDefault();
@@ -485,6 +492,7 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
     // Before the editor sees it: a held Ctrl+Enter must not run, pass and move on by itself.
     const dropRepeat = (e: KeyboardEvent) => {
       if (!e.repeat || e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -499,20 +507,69 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
   const toggleLayout = () =>
     callbacksRef.current.onPrefsChange({ layoutPreset: prefsRef.current.layoutPreset === "zen" ? "side-by-side" : "zen" });
   const toggleTheme = () => onPrefsChange({ theme: prefs.theme === "dark" ? "light" : "dark" });
-  const toggleFim = () => {
-    const on = !prefs.fimGhostText;
+  /** Probes Ollama lazily (menu open, toggle, Retry) and never blocks the editor. */
+  const refreshFimStatus = useCallback(async (force = false, openIfNotReady = false) => {
+    const seq = ++fimCheckSeqRef.current;
+    setFimChecking(true);
+    try {
+      const status = await checkFimStatus(DEFAULT_FIM_CONFIG, { force });
+      if (seq !== fimCheckSeqRef.current) return;
+      setFimStatus(status);
+      if (status.state === "ready") setFimSetupOpen(false);
+      else if (openIfNotReady) setFimSetupOpen(true);
+    } finally {
+      if (seq === fimCheckSeqRef.current) setFimChecking(false);
+    }
+  }, []);
+
+  const onMenuOpen = useCallback(() => {
+    if (ghostEnabledRef.current) void refreshFimStatus();
+  }, [refreshFimStatus]);
+
+  const setGhostEnabled = (on: boolean) => {
+    ghostEnabledRef.current = on;
     onPrefsChange({ fimGhostText: on });
     const view = viewRef.current;
-    if (view && !on) dismissFimGhost(view);
-    view?.focus();
+    if (view) {
+      if (!on) dismissFimGhost(view);
+      view.focus();
+    }
+  };
+
+  const turnOffFim = () => {
+    fimCheckSeqRef.current += 1;
+    setFimChecking(false);
+    setFimSetupOpen(false);
+    setGhostEnabled(false);
+  };
+
+  const toggleFim = () => {
+    if (ghostEnabledRef.current) {
+      if (fimStatus?.state === "ready") {
+        turnOffFim();
+        return;
+      }
+      // Setup needed (or not checked yet): explain what is missing instead of toggling into nothing.
+      setFimSetupOpen(true);
+      if (!fimStatus && !fimChecking) void refreshFimStatus(false, true);
+      return;
+    }
+    setFimSetupOpen(false);
+    setGhostEnabled(true);
+    void refreshFimStatus(false, true);
   };
 
   const canSkip = runCount > 0 && !solved && !busy && !running;
   const stuck = consecutiveFails >= FAILS_BEFORE_HINT;
+  const fimLabel = !prefs.fimGhostText
+    ? "AI ghost text Off"
+    : fimStatus?.state === "ready"
+      ? "AI ghost text - ready"
+      : "AI ghost text - setup needed";
   const menu: MenuItem[] = [
     { label: zen ? "Show the problem" : "Hide the problem", keys: "Ctrl+B", onSelect: toggleLayout },
     { label: prefs.theme === "dark" ? "Light theme" : "Dark theme", onSelect: toggleTheme },
-    { label: "AI ghost text", checked: prefs.fimGhostText, onSelect: toggleFim },
+    { label: fimLabel, checked: prefs.fimGhostText, onSelect: toggleFim },
     { label: "Start over", disabled: busy, onSelect: resetToStarter },
     { label: "Skip this problem", disabled: !canSkip, onSelect: () => void submit("fail") },
   ];
@@ -523,6 +580,86 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
       : result
         ? summarize(result)
         : "";
+
+  const fimGuidance: ReactNode = (() => {
+    if (!prefs.fimGhostText || !fimSetupOpen) return null;
+    const endpoint = fimStatus?.baseUrl ?? DEFAULT_FIM_CONFIG.baseUrl;
+    const model = fimStatus?.model ?? DEFAULT_FIM_CONFIG.model;
+    let text: ReactNode;
+    if (!fimStatus) {
+      text = (
+        <>
+          Checking Ollama at <code>{endpoint}</code> for <code>{model}</code>…
+        </>
+      );
+    } else if (fimStatus.state === "ready") {
+      text = (
+        <>
+          Ollama is ready at <code>{endpoint}</code> with <code>{model}</code>.
+        </>
+      );
+    } else if (fimStatus.state === "model-missing") {
+      text = (
+        <>
+          Ollama is running at <code>{endpoint}</code>, but the FIM model <code>{model}</code> is missing. Run{" "}
+          <code>ollama pull {model}</code>.
+        </>
+      );
+    } else if (fimStatus.nonLoopback) {
+      text = (
+        <>
+          AI ghost text only checks a loopback Ollama endpoint, so <code>{endpoint}</code> was not probed. Use{" "}
+          <code>{DEFAULT_FIM_CONFIG.baseUrl}</code> to check it.
+        </>
+      );
+    } else {
+      text = (
+        <>
+          Ollama isn't reachable at <code>{endpoint}</code>. Start it with <code>ollama serve</code>, then run{" "}
+          <code>ollama pull {model}</code>.
+        </>
+      );
+    }
+    return (
+      <div
+        className="cw__fim-setup"
+        role="status"
+        aria-live="polite"
+        style={{
+          flex: "none",
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: "8px 12px",
+          padding: "8px 16px",
+          borderTop: "1px solid var(--hairline)",
+          background: "var(--card)",
+          color: "var(--text-muted)",
+          fontSize: "13px",
+          lineHeight: 1.5,
+          overflowWrap: "anywhere",
+        }}
+      >
+        <span style={{ flex: "1 1 260px", minWidth: 0 }}>{text}</span>
+        <span style={{ display: "flex", gap: "4px", flex: "none" }}>
+          <button
+            type="button"
+            className="ab__quiet"
+            disabled={fimChecking}
+            onClick={() => void refreshFimStatus(true, true)}
+          >
+            Retry
+          </button>
+          <button type="button" className="ab__quiet" onClick={turnOffFim}>
+            Turn off
+          </button>
+          <button type="button" className="ab__quiet" onClick={() => setFimSetupOpen(false)}>
+            Dismiss
+          </button>
+        </span>
+      </div>
+    );
+  })();
 
   const hintsDrawer = (
     <SpoilerHintsDrawer
@@ -575,6 +712,7 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
             <div className={`cw__results${running ? " cw__results--stale" : ""}`}>
               <RunPanel key={runCount} result={result} />
             </div>
+            {fimGuidance}
             <ActionBar
               status={status}
               tone={running ? "plain" : solved ? "pass" : result ? "fail" : "plain"}
@@ -583,6 +721,7 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
               busy={busy}
               suspended={!shortcutsOn}
               menu={menu}
+              onMenuOpen={onMenuOpen}
               onSkip={canSkip && stuck ? () => void submit("fail") : null}
               onRun={() => void run()}
               onNext={() => goNext("easy")}

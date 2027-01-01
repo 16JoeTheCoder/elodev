@@ -9,7 +9,7 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-function MoreMenu({ items }: { items: MenuItem[] }) {
+function MoreMenu({ items, onOpen }: { items: MenuItem[]; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -50,7 +50,10 @@ function MoreMenu({ items }: { items: MenuItem[] }) {
         aria-label="More options"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen((o) => !o);
+        }}
       >
         ⋯
       </button>
@@ -88,6 +91,8 @@ export default function ActionBar(props: {
   /** Ignore the shortcuts, e.g. while another view or the comparison covers the workspace. */
   suspended: boolean;
   menu: MenuItem[];
+  /** Called when the menu opens, e.g. to lazily check ghost-text readiness. */
+  onMenuOpen?: () => void;
   /** Null unless skipping should be offered in the open. */
   onSkip: (() => void) | null;
   onRun: () => void;
@@ -95,13 +100,15 @@ export default function ActionBar(props: {
   onHard: () => void;
   onCompare: () => void;
 }) {
-  const { status, tone, solved, running, busy, suspended, menu, onSkip, onRun, onNext, onHard, onCompare } = props;
+  const { status, tone, solved, running, busy, suspended, menu, onMenuOpen, onSkip, onRun, onNext, onHard, onCompare } = props;
   const handlersRef = useRef({ onNext, onHard, onCompare });
   handlersRef.current = { onNext, onHard, onCompare };
 
   useEffect(() => {
     if (!solved || busy || suspended) return;
     const onKey = (e: KeyboardEvent) => {
+      // Registered before modals open, so a modal on top of the workspace must silence these.
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
       const digit = /^(?:Digit|Numpad)([123])$/.exec(e.code)?.[1];
       if (!digit) return;
@@ -117,7 +124,7 @@ export default function ActionBar(props: {
 
   return (
     <div className="ab" role="group" aria-label="Actions" aria-busy={busy || running}>
-      <MoreMenu items={menu} />
+      <MoreMenu items={menu} onOpen={onMenuOpen} />
       <span className={`ab__status ab__status--${tone}`} role="status" aria-live="polite">
         {status}
       </span>

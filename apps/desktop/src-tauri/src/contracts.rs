@@ -537,7 +537,7 @@ impl Default for UserPreferences {
             theme: ThemeMode::Dark,
             layout_preset: LayoutPreset::SideBySide,
             split_percent: 40.0,
-            fim_ghost_text: true,
+            fim_ghost_text: false,
             launch_to_editor: true,
             font_size: 14.0,
             tab_width: 4,
@@ -623,8 +623,21 @@ mod tests {
         assert_eq!(p.theme, ThemeMode::Light);
         assert_eq!((p.split_percent, p.font_size, p.tab_width), (75.0, 10.0, 4));
         assert!(p.launch_to_editor && p.autocomplete_enabled && !p.word_wrap);
+        assert!(!p.fim_ghost_text);
         let wire = serde_json::to_value(UserPreferences::default()).unwrap();
         assert_eq!(wire["layoutPreset"], "side-by-side");
+    }
+
+    #[test]
+    fn fim_ghost_text_defaults_off_and_stored_true_is_preserved() {
+        assert!(!UserPreferences::default().fim_ghost_text);
+        let wire = serde_json::to_value(UserPreferences::default()).unwrap();
+        assert_eq!(wire["fimGhostText"], false);
+        // An older row with an explicit `true` keeps the user's choice.
+        let stored: UserPreferences = serde_json::from_str(r#"{"fimGhostText":true}"#).unwrap();
+        assert!(stored.fim_ghost_text);
+        let missing: UserPreferences = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+        assert!(!missing.fim_ghost_text);
     }
 
     #[test]

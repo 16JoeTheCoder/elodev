@@ -562,7 +562,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   theme: "dark",
   layoutPreset: "side-by-side",
   splitPercent: 40,
-  fimGhostText: true,
+  fimGhostText: false,
   launchToEditor: true,
   fontSize: 14,
   tabWidth: 4,
