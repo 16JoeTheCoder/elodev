@@ -521,9 +521,7 @@ pub fn select_next(input: &SelectionInput<'_>) -> Result<Selection, String> {
     let hidden = input.hidden_elo;
 
     if let Some(skill) = input.skill_id {
-        if !input.nodes.iter().any(|n| n.id == skill) {
-            return Err(format!("unknown skill: {skill}"));
-        }
+        let node = input.nodes.iter().find(|n| n.id == skill).ok_or_else(|| format!("unknown skill: {skill}"))?;
         let tagged = || problems.iter().enumerate().filter(move |(_, p)| p.skills.iter().any(|s| s == skill));
         if tagged().next().is_none() {
             return Err(format!("no problems are tagged with skill {skill}"));
@@ -536,6 +534,11 @@ pub fn select_next(input: &SelectionInput<'_>) -> Result<Selection, String> {
                 .or_else(|| nearest(above(), target, avoid))
                 .ok_or_else(|| format!("no skip problem available for {skill}"))?;
             return Ok(Selection { index: idx, reason: NextProblemReason::SkillSkip, skill_id: Some(skill.into()), skip_attempt: true });
+        }
+        // Explicit grinding requires a reached skill; a locked one may only be attempted
+        // through skill-skip, regardless of whether min_elo <= placement_elo.
+        if node.state == SkillState::Locked {
+            return Err(format!("skill {skill} is locked; attempt a skill-skip to unlock it"));
         }
         let idx = nearest(tagged().filter(|(_, p)| !input.solved.contains(&p.id)), hidden, avoid)
             .or_else(|| nearest(tagged(), hidden, avoid))
@@ -1000,7 +1003,15 @@ mod tests {
         let rest = select_next(&SelectionInput { cards: &cards, recent_due_streak: DUE_STREAK_CAP, ..base }).unwrap();
         assert_eq!(rest.reason, NextProblemReason::Adaptive);
 
-        let grind = select_next(&SelectionInput { skill_id: Some(&deep), ..base }).unwrap();
+        // Grinding requires a reached skill; unlock `deep` by practicing its prerequisites.
+        let deep_def = defs.iter().find(|d| d.id == deep).unwrap();
+        let mut counts = HashMap::new();
+        for prereq in &deep_def.prereqs {
+            counts.insert(prereq.clone(), 1);
+        }
+        let unlocked_nodes = derive_skill_nodes(&defs, &counts, std::iter::empty::<&String>());
+        assert_eq!(unlocked_nodes.iter().find(|n| n.id == deep).unwrap().state, SkillState::Unlocked);
+        let grind = select_next(&SelectionInput { nodes: &unlocked_nodes, skill_id: Some(&deep), ..base }).unwrap();
         assert_eq!(grind.reason, NextProblemReason::SkillGrind);
         assert_eq!(problems[grind.index].id, "d");
 
@@ -1011,5 +1022,56 @@ mod tests {
 
         assert!(select_next(&SelectionInput { skip_attempt: true, ..base }).is_err());
         assert!(select_next(&SelectionInput { skill_id: Some("nope"), ..base }).is_err());
+    }
+
+    #[test]
+    fn locked_skill_grind_is_rejected_even_when_min_elo_is_reachable() {
+        let defs = tree();
+        let nodes = derive_skill_nodes(&defs, &HashMap::new(), std::iter::empty::<&String>());
+        let locked_low = defs.iter().find(|d| d.id == "arithmetic-math").unwrap();
+        assert!(locked_low.min_elo <= 800, "test assumes min_elo <= placement");
+        assert_eq!(nodes.iter().find(|n| n.id == locked_low.id).unwrap().state, SkillState::Locked);
+        assert_eq!(nodes.iter().find(|n| n.id == "regex-matching").unwrap().state, SkillState::Locked);
+
+        let problems = vec![
+            prob("root", 450, &["variables-types"]),
+            prob("math", 450, &["arithmetic-math"]),
+            prob("regex", 1231, &["regex-matching"]),
+        ];
+        let solved = HashSet::new();
+        let now = Utc::now();
+        let base = SelectionInput {
+            problems: &problems,
+            nodes: &nodes,
+            solved: &solved,
+            hidden_elo: 500.0,
+            placement_elo: Some(800),
+            cards: &[],
+            now,
+            skill_id: None,
+            skip_attempt: false,
+            placement_pending: false,
+            last_problem_id: None,
+            recent_due_streak: 0,
+        };
+
+        // min_elo (400) <= placement (800), yet the skill is locked.
+        let err = select_next(&SelectionInput { skill_id: Some("arithmetic-math"), ..base }).unwrap_err();
+        assert!(err.contains("locked"), "{err}");
+        // min_elo (1231) > placement (800) is rejected too.
+        let err = select_next(&SelectionInput { skill_id: Some("regex-matching"), ..base }).unwrap_err();
+        assert!(err.contains("locked"), "{err}");
+
+        // A locked skill may still be attempted through skill-skip.
+        let skip = select_next(&SelectionInput { skill_id: Some("arithmetic-math"), skip_attempt: true, ..base }).unwrap();
+        assert_eq!(skip.reason, NextProblemReason::SkillSkip);
+        assert!(skip.skip_attempt);
+        assert_eq!(problems[skip.index].id, "math");
+
+        // Grinding an unlocked skill still works.
+        let grind = select_next(&SelectionInput { skill_id: Some("variables-types"), ..base }).unwrap();
+        assert_eq!(grind.reason, NextProblemReason::SkillGrind);
+        assert!(!grind.skip_attempt);
+        assert_eq!(problems[grind.index].id, "root");
     }
 }
