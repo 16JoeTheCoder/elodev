@@ -1,9 +1,9 @@
 /* CodeWorkspace: the problem, the editor and one bar. */
-.cw { height: 100%; min-height: 0; background: var(--void); color: var(--text); }
-.cw__problem { height: 100%; overflow-y: auto; padding: var(--space-3) var(--space-5) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.cw { height: 100%; min-width: 0; min-height: 0; background: var(--void); color: var(--text); }
+.cw__problem { height: 100%; min-width: 0; overflow-y: auto; padding: var(--space-3) var(--space-5) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
 .cw__title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
 .cw__meta { margin: var(--space-1) 0 0; font-size: 12.5px; color: var(--text-dim); }
-.cw__prompt { font-size: 14px; line-height: 1.65; color: var(--text); }
+.cw__prompt { min-width: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; color: var(--text); }
 .cw__prompt > :first-child { margin-top: 0; }
 .cw__prompt h1, .cw__prompt h2, .cw__prompt h3 { font-size: 15px; font-weight: 700; margin: var(--space-4) 0 var(--space-2); }
 .cw__prompt p { margin: 0 0 var(--space-3); color: color-mix(in srgb, var(--text) 88%, var(--text-muted)); }
@@ -11,16 +11,16 @@
 .cw__prompt li { margin: 2px 0; }
 .cw__prompt a { color: var(--cobalt); }
 .cw__prompt code { font-size: 12.5px; padding: 1px 4px; border-radius: 4px; background: var(--elevated); font-variant-ligatures: none; }
-.cw__prompt pre { margin: 0 0 var(--space-3); padding: var(--space-3); border-radius: var(--radius-control); background: var(--void); border: 1px solid var(--hairline); overflow-x: auto; }
-.cw__prompt pre code { padding: 0; border: none; background: transparent; font-size: 12.5px; }
+.cw__prompt pre { margin: 0 0 var(--space-3); max-width: 100%; padding: var(--space-3); border-radius: var(--radius-control); background: var(--void); border: 1px solid var(--hairline); overflow-x: auto; }
+.cw__prompt pre code { padding: 0; border: none; background: transparent; font-size: 12.5px; white-space: pre; overflow-wrap: normal; }
 .cw__prompt blockquote { margin: 0 0 var(--space-3); padding-left: var(--space-3); border-left: 2px solid var(--violet); color: var(--text-muted); }
-.cw__prompt table { border-collapse: collapse; margin-bottom: var(--space-3); font-size: 13px; }
+.cw__prompt table { border-collapse: collapse; margin-bottom: var(--space-3); max-width: 100%; font-size: 13px; }
 .cw__prompt th, .cw__prompt td { border: 1px solid var(--hairline); padding: 4px 8px; text-align: left; }
 .cw__resize { position: relative; width: 9px; flex: none; background: transparent; cursor: col-resize; }
 .cw__resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--hairline); }
 .cw__resize:hover::after, .cw__resize:focus-visible::after, .cw__resize[data-separator="active"]::after { left: 3px; width: 3px; background: var(--cobalt); }
 .cw__right { height: 100%; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.cw__editor { flex: 1 1 auto; min-height: 160px; overflow: hidden; }
+.cw__editor { flex: 1 1 auto; min-width: 0; min-height: 160px; overflow: hidden; }
 .cw__editor .cm-editor { height: 100%; }
 .cw__results { flex: 0 1 auto; max-height: 42%; overflow-y: auto; }
 .cw__results--stale { opacity: 0.45; }
