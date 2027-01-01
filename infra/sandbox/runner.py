@@ -20,6 +20,7 @@ from __future__ import annotations
 import hmac
 import ipaddress
 import json
+import math
 import os
 import queue
 import secrets
@@ -58,8 +59,19 @@ PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 4 * 1024 * 1024  # 10 items of 60 KB each, JSON-escaped, with room to spare
 MAX_ITEMS = 10
 MAX_FIELD = 100 * 1024
+def _parse_dev_wall_timeout() -> float:
+    raw = os.environ.get("ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S", "5").strip()
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S must be a positive finite number, got {raw!r}") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S must be a positive finite number, got {raw!r}")
+    return value
+
+
 # The desktop gives 2.5 s to an already warm worker; here the budget also covers Python + pytest start-up.
-WALL_TIMEOUT_S = float(os.environ.get("ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S", "5")) if INSECURE_DEV else 5.0
+WALL_TIMEOUT_S = _parse_dev_wall_timeout() if INSECURE_DEV else 5.0
 OUTPUT_MAX = 4096
 OUTPUT_KILL = 1024 * 1024  # a run that prints more than this is stopped
 VERDICT_MAX = 4096  # less than a pipe holds, so writing it never blocks

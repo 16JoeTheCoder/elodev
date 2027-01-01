@@ -135,14 +135,18 @@ function run(cmd, args, { cwd, env, timeoutMs = COMMAND_TIMEOUT_MS, shell = fals
     let timer;
     let killTimer;
     const MAX_OUT = 1 << 26;
+    let child;
     const finish = (result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       clearTimeout(killTimer);
+      const idx = child ? children.indexOf(child) : -1;
+      if (idx >= 0) children.splice(idx, 1);
       resolve(result);
     };
-    const child = spawn(cmd, args, { cwd, env, shell, stdio: ["ignore", "pipe", "pipe"], detached: !WIN, windowsHide: true });
+    child = spawn(cmd, args, { cwd, env, shell, stdio: ["ignore", "pipe", "pipe"], detached: !WIN, windowsHide: true });
+    children.push(child);
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (d) => {
