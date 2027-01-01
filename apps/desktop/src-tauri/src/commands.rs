@@ -9,7 +9,7 @@ use tauri::{window::Color, AppHandle, Manager, Runtime, State, Theme};
 use crate::contracts::{
     AppUpdateInfo, BadgeDef, BadgesFile, ClaimResult, CmdResult, CompletionItem, Grade, LocalProfile, NextProblem,
     NextProblemReason, PackSyncStatus, ReferenceSolutionResult, RunResult, SkillNodeData, SkillState, ThemeMode,
-    UserPreferences, UserRatingState, BADGES_JSON, PLACEMENT_MAX, PLACEMENT_MIN,
+    UserPreferences, UserRatingState, BADGES_JSON, PLACEMENT_MAX, PLACEMENT_MIN, RECALIBRATE_MAX, RECALIBRATE_MIN,
 };
 use crate::db::{iso, AttemptWrite, Db, KEY_CLAIMED_HANDLE, KEY_PLACEMENT_PENDING};
 use crate::elo_engine::{self, BadgeStats, FsrsRating, SelectionInput};
@@ -234,6 +234,13 @@ impl AppState {
         self.rating()
     }
 
+    /// Moves only the hidden practice difficulty; visible Elo, placement and floor stay untouched.
+    fn recalibrate_difficulty(&self, elo: i64) -> CmdResult<UserRatingState> {
+        let hidden = (elo as f64).clamp(RECALIBRATE_MIN as f64, RECALIBRATE_MAX as f64);
+        self.db.set_hidden_elo(hidden)?;
+        self.rating()
+    }
+
     fn profile(&self) -> CmdResult<LocalProfile> {
         let pack = self.packs.current();
         let rating = self.rating()?;
@@ -431,6 +438,11 @@ pub async fn cmd_set_placement(app: AppHandle, elo: i64) -> CmdResult<UserRating
 }
 
 #[tauri::command]
+pub async fn cmd_recalibrate_difficulty(app: AppHandle, elo: i64) -> CmdResult<UserRatingState> {
+    in_background(&app, move |s| s.recalibrate_difficulty(elo)).await
+}
+
+#[tauri::command]
 pub async fn cmd_sync_packs(app: AppHandle, state: State<'_, AppState>) -> CmdResult<PackSyncStatus> {
     Ok(state.sync_packs(&app).await)
 }
@@ -601,6 +613,53 @@ mod tests {
         let second = s.next_problem(None, false).unwrap();
         assert_eq!(second.reason, NextProblemReason::Adaptive);
         assert_ne!(second.problem.id, first.problem.id);
+    }
+
+    #[test]
+    fn recalibration_changes_hidden_elo_without_changing_visible_rating_or_floor() {
+        let s = state();
+        assert_eq!(s.set_placement(1200).unwrap().placement_elo, Some(1200));
+        let before = s.rating().unwrap();
+        let after = s.recalibrate_difficulty(700).unwrap();
+        assert_eq!(s.db.hidden_elo().unwrap(), 700.0);
+        assert_eq!(after, before);
+        assert_eq!(after.elo, before.elo);
+        assert_eq!(after.display_elo, before.display_elo);
+        assert_eq!(after.placement_elo, Some(1200));
+        assert_eq!(s.db.placement_elo().unwrap(), Some(1200));
+        // Rating a solve afterwards keeps the visible floor monotonic and placement intact.
+        pass(&s, "elo_001", "recal");
+        let rated = s.submit_rating("elo_001", "recal".into(), Grade::Easy, false, 1, false).unwrap();
+        assert!(rated.elo >= before.elo);
+        assert_eq!(rated.placement_elo, Some(1200));
+    }
+
+    #[test]
+    fn recalibration_clamps_difficulty_bounds() {
+        let s = state();
+        assert_eq!(s.set_placement(1200).unwrap().placement_elo, Some(1200));
+        let visible = s.rating().unwrap();
+        let low = s.recalibrate_difficulty(-999).unwrap();
+        assert_eq!(s.db.hidden_elo().unwrap(), elo_engine::HIDDEN_MIN);
+        let high = s.recalibrate_difficulty(999_999).unwrap();
+        assert_eq!(s.db.hidden_elo().unwrap(), elo_engine::HIDDEN_MAX);
+        assert_eq!(low, visible);
+        assert_eq!(high, visible);
+        assert_eq!(s.db.placement_elo().unwrap(), Some(1200));
+    }
+
+    #[test]
+    fn placement_cannot_be_overwritten_through_old_endpoint() {
+        let s = state();
+        assert_eq!(s.set_placement(1200).unwrap().placement_elo, Some(1200));
+        assert!(s.set_placement(1600).is_err());
+        assert!(!s.db.set_placement_once(800).unwrap());
+        assert_eq!(s.db.placement_elo().unwrap(), Some(1200));
+        // Recalibrating hidden difficulty does not reopen placement either.
+        s.recalibrate_difficulty(600).unwrap();
+        assert!(s.set_placement(1200).is_err());
+        assert_eq!(s.db.placement_elo().unwrap(), Some(1200));
+        assert_eq!(s.db.hidden_elo().unwrap(), 600.0);
     }
 
     #[test]

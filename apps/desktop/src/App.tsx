@@ -309,10 +309,26 @@ export default function App() {
         <button type="button" className="app-brand" onClick={() => setView("home")} title="Home">
           Elodev
         </button>
+        <nav className="app-nav" aria-label="Views">
+          <button
+            type="button"
+            className={`app-link${view === "home" ? " app-link--active" : ""}`}
+            aria-current={view === "home" ? "page" : undefined}
+            onClick={() => setView("home")}
+          >
+            Home
+          </button>
+          <button
+            type="button"
+            className={`app-link${view === "tree" ? " app-link--active" : ""}`}
+            aria-current={view === "tree" ? "page" : undefined}
+            onClick={view === "tree" ? showCode : showTree}
+            title="Ctrl+T"
+          >
+            {view === "tree" ? "Back to code" : "Skill tree"}
+          </button>
+        </nav>
         <span className="app-spacer" />
-        <button type="button" className="app-link" onClick={view === "tree" ? showCode : showTree} title="Ctrl+T">
-          {view === "tree" ? "Back to code" : "Skill tree"}
-        </button>
         <EloHeader
           rating={rating}
           unsyncedSolves={unsynced}
