@@ -8,9 +8,23 @@ const HINT_LABEL: Record<AstHintKind, string> = {
   mutate_while_iterating: "Mutating while iterating",
 };
 
-function prettyTestName(name: string): string {
-  const leaf = name.includes("::") ? name.slice(name.lastIndexOf("::") + 2) : name;
-  return leaf;
+/**
+ * Turn a pytest node name into a readable label while keeping the raw name in the
+ * hover title. Examples: test_valid_invoice -> "Valid invoice",
+ * TestMath::test_sum -> "Sum", test_add[1-2] -> "Add [1-2]".
+ */
+export function humanizeTestName(name: string): string {
+  const raw = name.trim();
+  if (!raw) return raw;
+  const leaf = raw.includes("::") ? raw.slice(raw.lastIndexOf("::") + 2) : raw;
+  const bracket = leaf.indexOf("[");
+  const base = bracket >= 0 ? leaf.slice(0, bracket) : leaf;
+  const param = bracket >= 0 ? leaf.slice(bracket) : "";
+  const withoutPrefix = /^test_/i.test(base) ? base.replace(/^test_/i, "") : base;
+  const words = withoutPrefix.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  const readableBase = words ? words.charAt(0).toUpperCase() + words.slice(1) : base.trim();
+  if (!readableBase) return leaf;
+  return param ? `${readableBase} ${param}` : readableBase;
 }
 
 function FailedTest({ test }: { test: TestCaseResult }) {
@@ -88,7 +102,7 @@ export default function RunPanel({ result }: { result: RunResult | null }) {
           {failed.map((t, i) => (
             <li key={`${t.name}-${i}`}>
               <details open={i === 0}>
-                <summary title={t.name}>{prettyTestName(t.name)}</summary>
+                <summary title={t.name}>{humanizeTestName(t.name)}</summary>
                 <FailedTest test={t} />
               </details>
             </li>

@@ -16,8 +16,6 @@
 .sk-canvas .react-flow__node-skill { background: transparent; border: none; padding: 0; }
 .sk-canvas .react-flow__edge-path { transition: stroke var(--dur-med) var(--ease-out); }
 .sk-canvas .react-flow__node-toolbar { z-index: 10; }
-.sk-canvas .react-flow__attribution { background: transparent; opacity: 0.5; }
-.sk-canvas .react-flow__attribution a { color: var(--text-dim); }
 .sk-canvas__empty {
   position: absolute;
   inset: 0;
@@ -47,7 +45,7 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 0 var(--space-3) 0 var(--space-2);
   border-radius: var(--radius-control);
   background: var(--card);
@@ -97,14 +95,16 @@
 .sk-node--practiced .sk-ring-glyph { fill: color-mix(in srgb, var(--violet) 70%, var(--text)); }
 .sk-node--unlocked .sk-ring-glyph { fill: var(--text-muted); }
 
-.sk-node__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sk-node__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sk-node__label {
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .sk-node__meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
 .sk-node--mastered .sk-node__meta { color: var(--cobalt); }

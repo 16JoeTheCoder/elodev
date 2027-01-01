@@ -22,10 +22,17 @@ export interface SkillTreeCanvasProps {
 }
 
 const NODE_TYPES: NodeTypes = { skill: SkillNode };
-const FIT_VIEW_OPTIONS = { padding: 0.12, maxZoom: 1.1 } as const;
-/** Below this zoom node labels are unreadable, so open at the top of the tree instead of fitting all of it. */
-const READABLE_ZOOM = 0.72;
-const TOP_INSET = 72;
+// React Flow 13 padding is absolute px (or a "px"/"%" string), not a viewport fraction.
+// Leave a little extra room at the top for the legend so the framed tree never hides behind it.
+const FIT_VIEW_OPTIONS = {
+  padding: { top: 48, right: 24, bottom: 24, left: 24 },
+  maxZoom: 1.1,
+};
+/** The widest row is ~4k px wide; keep minZoom low enough that fitView is never clamped. */
+const MIN_ZOOM = 0.15;
+const MAX_ZOOM = 1.75;
+// React Flow is MIT-licensed and does not require a visible attribution.
+const PRO_OPTIONS = { hideAttribution: true };
 /** How far past the outermost skills the canvas can be panned. */
 const PAN_MARGIN = { x: 480, y: 280 } as const;
 
@@ -38,13 +45,11 @@ const LEGEND: ReadonlyArray<{ label: string; dot: CSSProperties }> = [
 
 function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className, themeMode = "dark" }: SkillTreeCanvasProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const { fitView, setViewport } = useReactFlow();
-  // setViewport is a no-op until React Flow has attached its pan/zoom handler.
+  const { fitView } = useReactFlow();
+  // fitView is a no-op until React Flow has attached its pan/zoom handler and measured the nodes.
   const [ready, setReady] = useState(false);
   const layout = useMemo(() => layoutSkillTree(nodes), [nodes]);
   const count = layout.nodes.length;
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [openedByKeyboard, setOpenedByKeyboard] = useState(false);
@@ -61,27 +66,26 @@ function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className, the
     ];
   }, [layout]);
 
-  // Frame the tree once, when pan/zoom is ready and there are skills. A pack update that adds
-  // skills later must not throw away where the user has panned to.
+  // Frame the tree once, after React Flow has mounted its pan/zoom handler and painted a
+  // couple of frames so the nodes have been measured. fitView itself queues until the
+  // nodes are ready. A pack update that adds skills later must not throw away where the
+  // user has panned to.
   const framedRef = useRef(false);
   useEffect(() => {
     if (!ready || count === 0 || framedRef.current) return;
-    framedRef.current = true;
-    const el = rootRef.current;
-    const placed = layoutRef.current.nodes;
-    const minX = Math.min(...placed.map((n) => n.position.x));
-    const maxX = Math.max(...placed.map((n) => n.position.x)) + SKILL_NODE_WIDTH;
-    const minY = Math.min(...placed.map((n) => n.position.y));
-    const maxY = Math.max(...placed.map((n) => n.position.y)) + SKILL_NODE_HEIGHT;
-    const fits = el ? Math.min(el.clientWidth / (maxX - minX), el.clientHeight / (maxY - minY)) >= READABLE_ZOOM : true;
-    if (fits || !el) {
-      void fitView(FIT_VIEW_OPTIONS);
-      return;
-    }
-    const top = placed.filter((n) => n.position.y === minY);
-    const topCenter = top.reduce((sum, n) => sum + n.position.x + SKILL_NODE_WIDTH / 2, 0) / top.length;
-    void setViewport({ x: el.clientWidth / 2 - topCenter * READABLE_ZOOM, y: TOP_INSET - minY * READABLE_ZOOM, zoom: READABLE_ZOOM });
-  }, [ready, count, fitView, setViewport]);
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        if (framedRef.current) return;
+        framedRef.current = true;
+        void fitView(FIT_VIEW_OPTIONS);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+    };
+  }, [ready, count, fitView]);
 
   // Drop a stale open strip if its node disappeared or the canvas became read-only.
   useEffect(() => {
@@ -145,7 +149,7 @@ function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className, the
       className={["sk-canvas", className].filter(Boolean).join(" ")}
       style={{ height: height ?? 560 }}
       role="region"
-      aria-label={`Skill tree: ${mastered} of ${count} skills mastered${readOnly ? "" : ". Select a skill to grind it or attempt a skill-skip."}`}
+      aria-label={`Skill tree: ${mastered} of ${count} skills mastered${readOnly ? "" : ". Select an unlocked skill to grind it, or attempt a skill-skip on a locked skill."}`}
     >
       <SkillTreeInteractionContext.Provider value={interaction}>
         <ReactFlow
@@ -155,8 +159,9 @@ function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className, the
           forceColorMode={themeMode}
           translateExtent={translateExtent}
           fitViewOptions={FIT_VIEW_OPTIONS}
-          minZoom={0.45}
-          maxZoom={1.75}
+          proOptions={PRO_OPTIONS}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
           nodesDraggable={false}
           nodesConnectable={false}
           nodesFocusable={false}
@@ -172,7 +177,6 @@ function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className, the
           preventScrolling={!readOnly}
           onInit={() => setReady(true)}
           onPaneClick={onPaneClick}
-          attributionPosition="bottom-right"
         />
       </SkillTreeInteractionContext.Provider>
       <div className="sk-canvas__legend" aria-hidden="true">

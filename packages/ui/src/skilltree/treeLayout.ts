@@ -7,9 +7,9 @@ export type SkillFlowData = { skill: SkillNodeData };
 export type SkillFlowNode = Node<SkillFlowData, "skill">;
 export type SkillFlowEdge = Edge<{ sourceState: SkillState }>;
 
-export const SKILL_NODE_WIDTH = 188;
+export const SKILL_NODE_WIDTH = 240;
 export const SKILL_NODE_HEIGHT = 64;
-const COLUMN_GAP = 36;
+const COLUMN_GAP = 32;
 const ROW_GAP = 104;
 const SWEEPS = 6;
 
