@@ -30,6 +30,13 @@ const WIN = process.platform === "win32";
 const SKIP_RUST = process.argv.includes("--no-rust");
 const TMP = mkdtempSync(join(tmpdir(), "elodev-smoke-"));
 const STATE = join(TMP, "state");
+// Deadlines: every request, check and subprocess is bounded so a wedged step fails clearly instead of
+// leaving the smoke run hanging until an external harness timeout (was 15 minutes in practice).
+const RUN_TIMEOUT_MS = Number(process.env.SMOKE_RUN_TIMEOUT_MS ?? 840_000);
+const FETCH_TIMEOUT_MS = Number(process.env.SMOKE_FETCH_TIMEOUT_MS ?? 90_000);
+const SANDBOX_TIMEOUT_MS = Number(process.env.SMOKE_SANDBOX_TIMEOUT_MS ?? 60_000);
+const CHECK_TIMEOUT_MS = Number(process.env.SMOKE_CHECK_TIMEOUT_MS ?? 120_000);
+const COMMAND_TIMEOUT_MS = Number(process.env.SMOKE_COMMAND_TIMEOUT_MS ?? 90_000);
 
 const sha256 = (b) => createHash("sha256").update(b).digest("hex");
 const b64url = (b) => Buffer.from(b).toString("base64url");
@@ -40,38 +47,121 @@ const raw = (id) => {
 
 // The wrangler calls below block this process for seconds, long enough for the Worker to close idle connections.
 // One turn of the event loop lets fetch notice that before it reuses one and fails with ECONNRESET.
+// Every fetch gets a deadline unless the caller supplied its own AbortSignal.
 const plainFetch = globalThis.fetch;
-globalThis.fetch = async (...args) => {
+globalThis.fetch = async (input, init) => {
   await new Promise((r) => setTimeout(r, 0));
   await new Promise((r) => setImmediate(r));
-  return plainFetch(...args);
+  const ownSignal = !init?.signal;
+  const signal = init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  try {
+    return await plainFetch(input, { ...(init ?? {}), signal });
+  } catch (e) {
+    if (ownSignal && (e?.name === "TimeoutError" || e?.name === "AbortError")) {
+      const url = typeof input === "string" ? input : input?.url ?? String(input);
+      throw new Error(`fetch timed out after ${FETCH_TIMEOUT_MS} ms: ${url.split("?")[0]}`);
+    }
+    throw e;
+  }
 };
+
+async function timedFetch(url, init, ms, label) {
+  try {
+    return await fetch(url, { ...(init ?? {}), signal: AbortSignal.timeout(ms) });
+  } catch (e) {
+    if (e?.name === "TimeoutError" || e?.name === "AbortError") throw new Error(`${label} timed out after ${ms} ms`);
+    throw e;
+  }
+}
 
 let passed = 0;
 const failures = [];
 const children = [];
 
-async function check(name, fn) {
+const CHECK_TIMEOUT_CODE = "CHECK_TIMEOUT";
+
+function withDeadline(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${ms} ms`);
+      err.code = CHECK_TIMEOUT_CODE;
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([Promise.resolve().then(() => promise), timeout]).finally(() => clearTimeout(timer));
+}
+
+async function check(name, fn, timeoutMs = CHECK_TIMEOUT_MS) {
   try {
-    await fn();
+    await withDeadline(Promise.resolve().then(fn), timeoutMs, `check "${name}"`);
     passed++;
     console.log(`  ok    ${name}`);
   } catch (e) {
     failures.push(name);
     console.log(`  FAIL  ${name}\n        ${String(e?.message ?? e).split("\n").slice(0, 8).join("\n        ")}`);
+    // A timed-out check may still have work in flight; stop the run and let finally clean up children.
+    if (e?.code === CHECK_TIMEOUT_CODE) throw e;
   }
 }
 
 function killTree(child) {
   if (!child?.pid || child.exitCode !== null) return;
-  if (WIN) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-  else {
+  if (WIN) {
+    const r = spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", timeout: 10_000, windowsHide: true });
+    if (r.error) {
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  } else {
     try {
       process.kill(-child.pid, "SIGKILL");
     } catch {
       child.kill("SIGKILL");
     }
   }
+}
+
+/** Runs a command to completion with a bounded deadline; on timeout the whole process tree is killed. */
+function run(cmd, args, { cwd, env, timeoutMs = COMMAND_TIMEOUT_MS, shell = false, label = `${cmd} ${args.slice(0, 3).join(" ")}` } = {}) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timedOut = false;
+    let stdout = "";
+    let stderr = "";
+    let timer;
+    let killTimer;
+    const MAX_OUT = 1 << 26;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      resolve(result);
+    };
+    const child = spawn(cmd, args, { cwd, env, shell, stdio: ["ignore", "pipe", "pipe"], detached: !WIN, windowsHide: true });
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d) => {
+      if (stdout.length < MAX_OUT) stdout += d;
+    });
+    child.stderr.on("data", (d) => {
+      if (stderr.length < MAX_OUT) stderr += d;
+    });
+    child.on("error", (error) => finish({ status: null, stdout, stderr, timedOut, error }));
+    child.on("close", (status, signal) => finish({ status, stdout, stderr, timedOut, error: null, signal }));
+    timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child);
+      killTimer = setTimeout(
+        () => finish({ status: null, stdout, stderr, timedOut: true, error: new Error(`${label} timed out after ${timeoutMs} ms and did not exit after kill`) }),
+        5_000,
+      );
+    }, timeoutMs);
+  });
 }
 
 function freePort() {
@@ -108,14 +198,22 @@ async function waitFor(url, child, ms = 90_000) {
   throw new Error(`timeout waiting for ${url}:\n${child.log.slice(-2000)}`);
 }
 
-function wrangler(args) {
-  const r = spawnSync(process.execPath, [WRANGLER, ...args], { cwd: CLOUD, encoding: "utf8", env: { ...process.env, CI: "1" } });
-  if (r.status !== 0) throw new Error(`wrangler ${args.slice(0, 3).join(" ")} failed:\n${(r.stdout + r.stderr).slice(-2000)}`);
+async function wrangler(args, timeoutMs = 90_000) {
+  const label = `wrangler ${args.slice(0, 3).join(" ")}`;
+  const r = await run(process.execPath, [WRANGLER, ...args], {
+    cwd: CLOUD,
+    env: { ...process.env, CI: "1" },
+    timeoutMs,
+    label,
+  });
+  if (r.timedOut) throw new Error(`${label} timed out after ${timeoutMs} ms`);
+  if (r.error) throw new Error(`${label} failed: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`${label} failed:\n${(r.stdout + r.stderr).slice(-2000)}`);
   return r.stdout;
 }
 
-function d1(sql) {
-  const out = wrangler(["d1", "execute", "elodev", "--local", "--persist-to", STATE, "--json", "--command", sql]);
+async function d1(sql) {
+  const out = await wrangler(["d1", "execute", "elodev", "--local", "--persist-to", STATE, "--json", "--command", sql]);
   return JSON.parse(out.slice(out.indexOf("[")))[0].results;
 }
 
@@ -463,8 +561,12 @@ async function main() {
   // ───────── 3. Rust ─────────
   if (!SKIP_RUST) {
     console.log("\n[3] desktop crate (cargo test)");
-    await check("cargo test passes, including root-pack deserialization and Elo engine", () => {
-      const r = spawnSync("cargo", ["test", "--manifest-path", join(TAURI, "Cargo.toml")], { encoding: "utf8", maxBuffer: 1 << 26 });
+    await check("cargo test passes, including root-pack deserialization and Elo engine", async () => {
+      const r = await run("cargo", ["test", "--manifest-path", join(TAURI, "Cargo.toml")], {
+        timeoutMs: Number(process.env.SMOKE_CARGO_TIMEOUT_MS ?? 480_000),
+        label: "cargo test",
+      });
+      if (r.timedOut) throw new Error(`cargo test timed out after ${process.env.SMOKE_CARGO_TIMEOUT_MS ?? 480_000} ms`);
       if (r.error) throw new Error(`cannot run cargo: ${r.error.message}`);
       const out = r.stdout + r.stderr;
       assert.equal(r.status, 0, out.slice(-3000));
@@ -473,11 +575,12 @@ async function main() {
       for (const mod of ["elo_engine", "python_worker", "pack_loader", "db", "sync_client"])
         assert.ok(ok.some((n) => n.startsWith(`${mod}::`)), `no passing tests in ${mod}`);
       console.log(`        ${ok.length} rust tests passed`);
-    });
+    }, Number(process.env.SMOKE_CARGO_TIMEOUT_MS ?? 480_000) + 30_000);
   }
 
-  await check("the 0.42.0 migration turns a 0.41 database into the current schema and keeps its rows", () => {
-    const old = spawnSync("git", ["show", "e5a43be:apps/cloud/src/schema.sql"], { cwd: ROOT, encoding: "utf8" });
+  await check("the 0.42.0 migration turns a 0.41 database into the current schema and keeps its rows", async () => {
+    const old = await run("git", ["show", "e5a43be:apps/cloud/src/schema.sql"], { cwd: ROOT, timeoutMs: 30_000, label: "git show schema.sql" });
+    if (old.timedOut) throw new Error("git show schema.sql timed out after 30000 ms");
     if (old.status !== 0) return console.log("        skipped: the 0.41 commit is not in this clone");
     const shape = (db) =>
       db.prepare("SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()
@@ -556,7 +659,7 @@ async function main() {
 
   // ───────── 5. direct OAuth ─────────
   console.log("\n[5] Google + GitHub sign-in (real Worker + D1, provider doubles)");
-  await oauthChecks();
+  await withDeadline(oauthChecks(), 180_000, "oauth section");
 
   await check("verifier sends SANDBOX_URL the shared secret, and Access service-token headers only when both are set", async () => {
     const { verifyBatch } = await importTs(join(CLOUD, "src/verifier_client.ts"), "verifier_client");
@@ -587,8 +690,9 @@ async function main() {
     const cfg = readFileSync(join(CLOUD, "wrangler.jsonc"), "utf8");
     assert.match(cfg, /"SANDBOX_URL": "https:\/\/[a-z0-9.-]+\.josefyang\.com"/);
   });
-  await check("no trace of the old auth and sandbox hosts in apps/, infra/, packages/ and scripts/", () => {
-    const ls = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "--", "apps", "infra", "packages", "scripts", "pnpm-lock.yaml", "CLAUDE.md"], { cwd: ROOT, encoding: "utf8" });
+  await check("no trace of the old auth and sandbox hosts in apps/, infra/, packages/ and scripts/", async () => {
+    const ls = await run("git", ["ls-files", "-co", "--exclude-standard", "--", "apps", "infra", "packages", "scripts", "pnpm-lock.yaml", "CLAUDE.md"], { cwd: ROOT, timeoutMs: 30_000, label: "git ls-files" });
+    if (ls.timedOut) throw new Error("git ls-files timed out after 30000 ms");
     const files = ls.stdout.split("\n").filter((f) => f && existsSync(join(ROOT, f)));
     assert.ok(files.length > 50, ls.stderr);
     for (const f of files) {
@@ -601,7 +705,9 @@ async function main() {
   // ───────── 6. live worker ─────────
   console.log("\n[6] worker + D1 + R2 + sandbox");
   if (!existsSync(join(ROOT, "apps/web/dist/index.html"))) {
-    const r = spawnSync("npx", ["--yes", "pnpm@9.15.9", "--filter", "@elodev/web", "build"], { cwd: ROOT, shell: WIN, encoding: "utf8" });
+    const r = await run("npx", ["--yes", "pnpm@9.15.9", "--filter", "@elodev/web", "build"], { cwd: ROOT, shell: WIN, timeoutMs: 180_000, label: "web build" });
+    if (r.timedOut) throw new Error("web build timed out after 180000 ms");
+    if (r.error) throw new Error(`web build failed: ${r.error.message}`);
     if (r.status !== 0) throw new Error(`web build failed\n${r.stdout}${r.stderr}`);
   }
 
@@ -610,16 +716,23 @@ async function main() {
   const SANDBOX_SHARED_SECRET = b64url(randomBytes(24));
   const sandbox = start(existsSync(bundledPy) ? bundledPy : "python3", ["-u", join(ROOT, "infra/sandbox/runner.py")], {
     env: { ...process.env, PORT: String(sandboxPort), SANDBOX_SHARED_SECRET, ELODEV_SANDBOX_ALLOW_INSECURE_DEV: "1",
-      // Windows starts Python slowly and has no rlimits. Elsewhere 8 s would exceed the 7 s CPU limit and hide the timeout.
-      ...(WIN && { ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S: "8" }) },
+      // Windows starts Python slowly and has no rlimits. 20 s is dev-only headroom for CPU contention
+      // (measured 0.8-3.2 s idle, 4.6-4.7 s under 2x CPU oversubscription); production stays at 5 s.
+      ...(WIN && { ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S: "20" }) },
   });
   const sandboxUrl = `http://127.0.0.1:${sandboxPort}`;
   await waitFor(`${sandboxUrl}/healthz`, sandbox);
 
-  const verify = (items, secret = SANDBOX_SHARED_SECRET) =>
-    fetch(`${sandboxUrl}/verify-batch`, { method: "POST", headers: { "content-type": "application/json", "x-sandbox-secret": secret }, body: JSON.stringify({ items }) });
+  const verify = (items, secret = SANDBOX_SHARED_SECRET, timeoutMs = SANDBOX_TIMEOUT_MS) =>
+    timedFetch(
+      `${sandboxUrl}/verify-batch`,
+      { method: "POST", headers: { "content-type": "application/json", "x-sandbox-secret": secret }, body: JSON.stringify({ items }) },
+      timeoutMs,
+      "sandbox /verify-batch",
+    );
   await check("sandbox: pass / fail / infinite loop / env theft / bad secret / >10 items", async () => {
     const t = "from solution import f\n\ndef test_f():\n    assert f() == 1\n";
+    const started = Date.now();
     const res = await (
       await verify([
         { id: "ok", code: "def f():\n    return 1\n", testsPy: t },
@@ -628,6 +741,7 @@ async function main() {
         { id: "env", code: "import os\ndef f():\n    raise RuntimeError('ENV=' + repr(dict(os.environ)))\n", testsPy: t },
       ])
     ).json();
+    console.log(`        /verify-batch 4 items in ${Date.now() - started} ms: ` + res.results.map((r) => `${r.id}=${r.durationMs}ms${r.error ? `(${r.error})` : ""}`).join(" "));
     const by = Object.fromEntries(res.results.map((r) => [r.id, r]));
     assert.equal(by.ok.passed, true, JSON.stringify(by.ok));
     assert.equal(by.bad.passed, false);
@@ -638,8 +752,15 @@ async function main() {
     assert.equal((await verify(Array.from({ length: 11 }, (_, i) => ({ id: String(i), code: "", testsPy: "" })))).status, 400);
   });
 
-  wrangler(["d1", "execute", "elodev", "--local", "--persist-to", STATE, "--file", "src/schema.sql"]);
-  const seed = spawnSync(process.execPath, [join(ROOT, "scripts/seed_root_pack.mjs"), "--local", "--persist-to", STATE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CI: "1" } });
+  await wrangler(["d1", "execute", "elodev", "--local", "--persist-to", STATE, "--file", "src/schema.sql"]);
+  const seed = await run(process.execPath, [join(ROOT, "scripts/seed_root_pack.mjs"), "--local", "--persist-to", STATE], {
+    cwd: ROOT,
+    env: { ...process.env, CI: "1" },
+    timeoutMs: 120_000,
+    label: "seed root pack",
+  });
+  if (seed.timedOut) throw new Error("seed timed out after 120000 ms");
+  if (seed.error) throw new Error(`seed failed: ${seed.error.message}`);
   if (seed.status !== 0) throw new Error(`seed failed\n${(seed.stdout + seed.stderr).slice(-3000)}`);
 
   const MCP_TOKEN = b64url(randomBytes(24));
@@ -693,7 +814,7 @@ async function main() {
       assert.ok(!(await r.text()).includes('"staging"'), `${p} leaked the queue`);
     }
     assert.equal((await post(w.base, "/mcp", {}, { authorization: "Bearer wrong-token-wrong-token" })).status, 401);
-    assert.deepEqual(d1("SELECT COUNT(*) AS n FROM admin_settings"), [{ n: 0 }]);
+    assert.deepEqual(await d1("SELECT COUNT(*) AS n FROM admin_settings"), [{ n: 0 }]);
   });
   await check("seeded catalog is served: stats, OTA manifest, downloadable verified zip, SPA", async () => {
     const stats = await (await fetch(`${w.base}/api/stats`)).json();
@@ -714,14 +835,14 @@ async function main() {
   await check("desktop claim on the live worker: code + PKCE verifier → session stored only as a hash", async () => {
     const [verifier, code, userId] = [b64url(randomBytes(32)), b64url(randomBytes(32)), randomUUID()];
     const now = Date.now();
-    d1(`INSERT INTO users (id, handle, display_name, auth_provider, auth_subject, created_at, updated_at) VALUES ('${userId}', '${handle}', 'Smoke <b>"Tester"</b>', 'github', 'github:1', ${now}, ${now});
+    await d1(`INSERT INTO users (id, handle, display_name, auth_provider, auth_subject, created_at, updated_at) VALUES ('${userId}', '${handle}', 'Smoke <b>"Tester"</b>', 'github', 'github:1', ${now}, ${now});
         INSERT INTO oauth_exchange_codes (code_hash, user_id, code_challenge, state, port, created_at, expires_at) VALUES ('${sha256(code)}', '${userId}', '${b64url(createHash("sha256").update(verifier).digest())}', 'x', 45671, ${now}, ${now + 60_000});`);
     const r = await post(w.base, "/api/auth/exchange", { code, codeVerifier: verifier });
     const j = await r.json();
     assert.equal(r.status, 200, JSON.stringify(j));
     assert.equal(j.user.handle, handle);
     sessionToken = j.sessionToken;
-    assert.deepEqual(d1("SELECT token_hash FROM user_sessions"), [{ token_hash: sha256(sessionToken) }]);
+    assert.deepEqual(await d1("SELECT token_hash FROM user_sessions"), [{ token_hash: sha256(sessionToken) }]);
     assert.equal((await post(w.base, "/api/auth/exchange", { code, codeVerifier: verifier })).status, 400, "replay");
   });
   const claim = (items, placementElo = 400) =>
@@ -773,19 +894,19 @@ async function main() {
     assert.ok(!["practiced", "mastered"].includes(state.get(pick.extra)), `${pick.extra} must not be credited`);
   });
   await check("malformed claims are refused, and rapid ones get 429 with Retry-After", async () => {
-    d1("DELETE FROM rate_limits");
+    await d1("DELETE FROM rate_limits");
     const broken = await fetch(`${w.base}/api/sync/claim`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${sessionToken}` }, body: "{" });
     assert.equal(broken.status, 400);
     const burst = await Promise.all(Array.from({ length: 8 }, () => claim([])));
     assert.deepEqual(burst.map((r) => r.status).sort(), [200, 200, 200, 200, 200, 429, 429, 429]);
     assert.ok(Number(burst.find((r) => r.status === 429).headers.get("retry-after")) > 0);
-    d1("DELETE FROM rate_limits");
+    await d1("DELETE FROM rate_limits");
   });
   await check("logout revokes the desktop session at once", async () => {
     assert.equal((await claim([])).status, 200);
     assert.equal((await post(w.base, "/api/auth/logout", {}, { authorization: `Bearer ${sessionToken}` })).status, 200);
     assert.equal((await claim([])).status, 401);
-    assert.deepEqual(d1("SELECT revoked FROM user_sessions"), [{ revoked: 1 }]);
+    assert.deepEqual(await d1("SELECT revoked FROM user_sessions"), [{ revoked: 1 }]);
   });
   await check("SVG badges: card + pill valid and escaped; unknown handle is a 404 SVG; profile is live", async () => {
     const profile = await (await fetch(`${w.base}/api/profile/${handle}`)).json();
@@ -846,7 +967,7 @@ async function main() {
     assert.equal((await adminPost("/api/admin/pin/arm")).status, 409, "nothing to arm yet");
     assert.equal((await adminPost("/api/admin/pin/set", { pin: "12345" })).status, 400);
     assert.equal((await adminPost("/api/admin/pin/set", { pin: PIN })).status, 200);
-    const [row] = d1("SELECT pin_hash, pin_salt FROM admin_settings WHERE key = 'mcp_pin'");
+    const [row] = await d1("SELECT pin_hash, pin_salt FROM admin_settings WHERE key = 'mcp_pin'");
     assert.match(row.pin_hash, /^[0-9a-f]{64}$/);
     assert.match(row.pin_salt, /^[0-9a-f]{32}$/);
     assert.notEqual(row.pin_hash, sha256(PIN));
@@ -874,7 +995,7 @@ async function main() {
     assert.equal((await adminPost("/api/admin/pin/reset-lockout")).status, 200);
     const out = await tool("publish_pack", { version: "1.0.2", release_notes: "smoke", force_pin: PIN });
     assert.equal(out.published, true, JSON.stringify(out));
-    const [rel] = d1("SELECT sha256, is_active, problem_count FROM pack_releases WHERE version = '1.0.2'");
+    const [rel] = await d1("SELECT sha256, is_active, problem_count FROM pack_releases WHERE version = '1.0.2'");
     assert.deepEqual([rel.is_active, rel.problem_count], [1, 201]);
     const zip = new Uint8Array(await (await fetch(`${w.base}/api/packs/download/1.0.2`)).arrayBuffer());
     assert.equal(sha256(zip), rel.sha256);
@@ -904,29 +1025,38 @@ async function main() {
     const p = { ...raw("elo_001"), id: "elo_204", slug: "smoke-stranded", title: "Stranded" };
     const { staged } = await tool("stage_and_verify_problems", { problems: [p] });
     assert.equal((await adminPost(`/api/admin/queue/${staged[0].stagingId}/approve`)).status, 200);
-    d1("CREATE TRIGGER smoke_fail BEFORE INSERT ON pack_releases WHEN NEW.version = '1.0.9' BEGIN SELECT RAISE(ABORT, 'simulated'); END");
+    await d1("CREATE TRIGGER smoke_fail BEFORE INSERT ON pack_releases WHEN NEW.version = '1.0.9' BEGIN SELECT RAISE(ABORT, 'simulated'); END");
     assert.equal((await adminPost("/api/admin/publish", { version: "1.0.9", releaseNotes: "" })).status, 500);
-    d1("DROP TRIGGER smoke_fail");
-    const stored = (v) => spawnSync(process.execPath, [WRANGLER, "r2", "object", "get", `elodev-packs/packs/elodev-core-${v}.zip`, "--local", "--persist-to", STATE, "--file", join(TMP, "probe.zip")], { cwd: CLOUD, encoding: "utf8", env: { ...process.env, CI: "1" } }).status === 0;
-    assert.equal(stored("1.0.3"), true);
-    assert.equal(stored("1.0.9"), false, "orphaned pack");
-    assert.deepEqual(d1("SELECT status FROM staging_queue WHERE problem_id = 'elo_204'"), [{ status: "approved" }]);
+    await d1("DROP TRIGGER smoke_fail");
+    const stored = async (v) => {
+      const r = await run(process.execPath, [WRANGLER, "r2", "object", "get", `elodev-packs/packs/elodev-core-${v}.zip`, "--local", "--persist-to", STATE, "--file", join(TMP, "probe.zip")], {
+        cwd: CLOUD,
+        env: { ...process.env, CI: "1" },
+        timeoutMs: 30_000,
+        label: `wrangler r2 object get ${v}`,
+      });
+      if (r.timedOut) throw new Error(`wrangler r2 object get ${v} timed out after 30000 ms`);
+      return r.status === 0;
+    };
+    assert.equal(await stored("1.0.3"), true);
+    assert.equal(await stored("1.0.9"), false, "orphaned pack");
+    assert.deepEqual(await d1("SELECT status FROM staging_queue WHERE problem_id = 'elo_204'"), [{ status: "approved" }]);
     assert.equal((await (await fetch(`${w.base}/api/packs/manifest.json?t=9`)).json()).activeVersion, "1.0.3");
     assert.equal((await adminPost(`/api/admin/queue/${staged[0].stagingId}/reject`, { reason: "smoke" })).status, 200);
   });
   await check("1-click rollback restores the previous release as the single active one", async () => {
     const r = await adminPost("/api/admin/rollback", { version: manifest.version });
     assert.equal(r.status, 200);
-    assert.deepEqual(d1("SELECT version FROM pack_releases WHERE is_active = 1"), [{ version: manifest.version }]);
+    assert.deepEqual(await d1("SELECT version FROM pack_releases WHERE is_active = 1"), [{ version: manifest.version }]);
     const idx = await (await fetch(`${w.base}/api/packs/manifest.json?t=1`)).json();
     assert.equal(idx.activeVersion, manifest.version);
-    assert.deepEqual(d1("SELECT COUNT(*) AS n, SUM(id = 'elo_201') AS bad FROM problems_live"), [{ n: 200, bad: 0 }]);
+    assert.deepEqual(await d1("SELECT COUNT(*) AS n, SUM(id = 'elo_201') AS bad FROM problems_live"), [{ n: 200, bad: 0 }]);
     // The withdrawn release must not leak into the next one, but can itself be reactivated.
     assert.equal((await adminPost("/api/admin/publish", { version: "1.0.4", releaseNotes: "after rollback" })).status, 200);
-    assert.deepEqual(d1("SELECT problem_count AS n FROM pack_releases WHERE version = '1.0.4'"), [{ n: 200 }]);
+    assert.deepEqual(await d1("SELECT problem_count AS n FROM pack_releases WHERE version = '1.0.4'"), [{ n: 200 }]);
     assert.equal((await adminPost("/api/admin/rollback", { version: "1.0.3" })).status, 200);
-    assert.deepEqual(d1("SELECT COUNT(*) AS n FROM problems_live"), [{ n: 201 }]);
-    assert.ok(d1("SELECT COUNT(*) AS n FROM skills_tree WHERE json_valid(prereqs_json)")[0].n > 10);
+    assert.deepEqual(await d1("SELECT COUNT(*) AS n FROM problems_live"), [{ n: 201 }]);
+    assert.ok((await d1("SELECT COUNT(*) AS n FROM skills_tree WHERE json_valid(prereqs_json)"))[0].n > 10);
   });
   await check("PINs and tokens never reach worker logs", () => {
     for (const log of [strictWorkerLogs.log, w.child.log]) for (const s of [PIN, MCP_TOKEN, SANDBOX_SHARED_SECRET, sessionToken]) assert.ok(!log.includes(s));
@@ -934,13 +1064,29 @@ async function main() {
 }
 
 let crashed = null;
+const cleanup = () => {
+  for (const child of children) killTree(child);
+};
+const watchdog = setTimeout(() => {
+  crashed = new Error(`smoke run exceeded ${RUN_TIMEOUT_MS} ms budget`);
+  console.error(`\nABORTED: ${crashed.message}`);
+  cleanup();
+  process.exit(1);
+}, RUN_TIMEOUT_MS);
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    cleanup();
+    process.exit(130);
+  });
+}
 try {
   await main();
 } catch (e) {
   crashed = e;
   console.error(`\nABORTED: ${e?.stack ?? e}`);
 } finally {
-  children.forEach(killTree);
+  clearTimeout(watchdog);
+  cleanup();
   await new Promise((r) => setTimeout(r, 800));
   try {
     rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
