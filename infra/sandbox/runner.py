@@ -254,6 +254,22 @@ def _kill(proc: subprocess.Popen[bytes]) -> None:
         pass
 
 
+def _reap(proc: subprocess.Popen[bytes], timeout: float = 5.0) -> bool:
+    """Waits for a killed child, bounded so a wedged process cannot pin a slot forever."""
+    try:
+        proc.wait(timeout=timeout)
+        return True
+    except subprocess.TimeoutExpired:
+        _kill(proc)
+        try:
+            proc.wait(timeout=2.0)
+            return True
+        except subprocess.TimeoutExpired:
+            sys.stderr.write("runner.py: a submission process did not exit\n")
+            sys.stderr.flush()
+            return False
+
+
 def _slot_processes(uid: int) -> Iterator[str]:
     """/proc/<pid>/status of every live process of a slot."""
     for name in os.listdir("/proc"):
@@ -380,6 +396,24 @@ def run_item(item: dict) -> dict:
         FREE_UIDS.put(uid)
 
 
+def _timed_item(item: dict, enqueued: float) -> tuple[dict, int]:
+    """Runs one item and logs how long it waited for a thread/slot before running."""
+    started = time.monotonic()
+    queue_ms = int((started - enqueued) * 1000)
+    uid = FREE_UIDS.get()
+    slot_ms = int((time.monotonic() - started) * 1000)
+    try:
+        result = _run_item(item, uid)
+    finally:
+        FREE_UIDS.put(uid)
+    sys.stderr.write(
+        f"item queue_ms={queue_ms} slot_ms={slot_ms} duration_ms={result['durationMs']} "
+        f"timed_out={int(result['timedOut'])} error={result['error'] or '-'}\n"
+    )
+    sys.stderr.flush()
+    return result, queue_ms
+
+
 def _run_item(item: dict, uid: int) -> dict:
     item_id = str(item.get("id", ""))[:128]
     code = item.get("code")
@@ -393,6 +427,7 @@ def _run_item(item: dict, uid: int) -> dict:
     slot = f"/slots/{uid - FIRST_UID}"
     tmp = tempfile.mkdtemp(prefix="item-", dir=slot if ISOLATE else WORK)
     read_fd = write_fd = -1
+    proc: subprocess.Popen[bytes] | None = None
     try:
         # src holds the code under test and stays root's; scratch is the one place the submission may write.
         src, scratch = os.path.join(tmp, "src"), os.path.join(tmp, "scratch")
@@ -412,8 +447,8 @@ def _run_item(item: dict, uid: int) -> dict:
             os.set_handle_inheritable(handle, True)
         else:
             handle = write_fd
-            os.set_blocking(read_fd, False)
             os.set_blocking(write_fd, False)  # a submission flooding every descriptor must not hang on this one
+        os.set_blocking(read_fd, False)  # Python 3.12+ supports non-blocking pipes on Windows too; never hang reading a verdict
         cmd = [
             sys.executable, "-I", "-B", BOOT, str(handle), solution,
             "-q", "-c", PYTEST_INI, "--rootdir", src, "--confcutdir", src, "--noconftest",
@@ -456,12 +491,15 @@ def _run_item(item: dict, uid: int) -> dict:
             _kill_uid(uid)
         else:
             _kill(proc)
-        proc.wait()
+        reaped = _reap(proc)
         out.join(timeout=1.0)
         output = _truncate(bytes(out.kept).decode("utf-8", "replace"))
 
         base["durationMs"] = duration_ms
         base["output"] = output
+        if not reaped:
+            base["error"] = "sandbox_error: ChildNotReaped"
+            return base
         if stopped is None and out.overflow.is_set():
             stopped = "output_limit"  # printed right before it exited
         if stopped is not None:
@@ -491,6 +529,12 @@ def _run_item(item: dict, uid: int) -> dict:
         base["error"] = f"sandbox_error: {exc.__class__.__name__}"
         return base
     finally:
+        if proc is not None and proc.poll() is None:
+            if ISOLATE:
+                _kill_uid(uid)
+            else:
+                _kill(proc)
+            _reap(proc)
         for fd in (read_fd, write_fd):
             if fd >= 0:
                 os.close(fd)
@@ -628,14 +672,30 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(items, list) or not items or len(items) > MAX_ITEMS or not all(isinstance(i, dict) for i in items):
             self._send(400, {"error": "invalid_items", "detail": f"1-{MAX_ITEMS} items"})
             return
-        results = list(POOL.map(run_item, items))
+        started = time.monotonic()
+        queued = POOL.map(lambda item: _timed_item(item, started), items)
+        results, queue_waits = [], []
+        for result, queue_ms in queued:
+            results.append(result)
+            queue_waits.append(queue_ms)
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        sys.stderr.write(
+            f"verify-batch items={len(items)} total_ms={elapsed_ms} "
+            f"queue_wait_max_ms={max(queue_waits, default=0)} "
+            f"item_max_ms={max((r['durationMs'] for r in results), default=0)} "
+            f"timed_out={sum(1 for r in results if r['timedOut'])}\n"
+        )
+        sys.stderr.flush()
         self._send(200, {"results": results})
 
 
 def main() -> None:
     _harden_self()
     httpd = Server(("0.0.0.0", PORT), Handler)
-    sys.stderr.write(f"elodev-sandbox listening on :{PORT}{' (INSECURE DEV MODE)' if resource is None else ''}\n")
+    sys.stderr.write(
+        f"elodev-sandbox listening on :{PORT}{' (INSECURE DEV MODE)' if resource is None else ''} "
+        f"wall_timeout_s={WALL_TIMEOUT_S:g}\n"
+    )
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

@@ -41,3 +41,9 @@ Set Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (back it up) and `..._PASSWORD`,
 
 ## Known limits
 - A submission can fake its own pass.
+
+## Windows smoke verification (P0-8)
+- Sandbox dev timeout on Windows is 20 s (`ELODEV_SANDBOX_DEV_WALL_TIMEOUT_S`); production stays at 5 s (Linux `RLIMIT_CPU` stays 7 s). Items measured 0.8–3.2 s idle and 4.6–4.7 s under 2× CPU oversubscription; the old 8 s budget was too tight under contention. The pool/boot path itself was not stalled (sequential batches had 0 queue wait).
+- `runner.py` logs per-item `queue_ms`/`slot_ms`/`duration_ms` and per-batch `verify-batch items=... total_ms=... queue_wait_max_ms=... item_max_ms=... timed_out=...`; the verdict pipe is non-blocking on Windows too and child reap/wait is bounded, so a wedged process cannot pin a sandbox slot.
+- `tests/smoke_verify.mjs` bounds every fetch (90 s default, 60 s sandbox), every check (120 s; cargo 480 s), every subprocess (90 s default, process tree killed on timeout) and the whole run (840 s watchdog), and aborts cleanly on a timed-out check.
+- Windows check results: `node tests/smoke_verify.mjs --no-rust` twice, 42/42 in 237.6 s and 231.7 s; full `node tests/smoke_verify.mjs` twice, 43/43 including 61 Rust tests in 443.4 s and 305.2 s. Staged resources were referenced read-only from the parent checkout's gitignored `resources` (nothing committed). `infra/sandbox/test_isolation.sh` was not run because Docker is not installed.
