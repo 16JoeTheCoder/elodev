@@ -44,7 +44,24 @@
   transition: transform var(--dur-med) var(--ease-out), visibility 0s linear var(--dur-med);
   color: var(--text);
 }
+.pd:focus { outline: none; }
 .pd--open { transform: none; visibility: visible; transition: transform var(--dur-med) var(--ease-out), visibility 0s; }
+.pd__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--scrim);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-med) var(--ease-out), visibility 0s linear var(--dur-med);
+}
+.pd__scrim--open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--dur-med) var(--ease-out), visibility 0s;
+}
 .pd__head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5) 0; }
 .pd__head h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-muted); flex: 1; }
 .pd__close { appearance: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-control); border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 14px; }
@@ -79,7 +96,7 @@
 .pd__claim-btn:hover, .bg__all:hover { border-color: var(--cobalt); }
 .bg__all { margin-top: var(--space-2); padding: 4px 0; border: 0; color: var(--text-dim); }
 .bg__all:hover { color: var(--text); }
-@media (prefers-reduced-motion: reduce) { .pd, .pd--open { transition: none; } .pd__spinner, .pd__skeleton { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pd, .pd--open, .pd__scrim, .pd__scrim--open { transition: none; } .pd__spinner, .pd__skeleton { animation: none; } }
 .pd__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .pd__update { appearance: none; padding: 3px 0; border: 0; background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; }
 .pd__update:hover { color: var(--text); }
