@@ -42,6 +42,9 @@ export const PLACEMENT_MAX = 1900;
 export const PROVISIONAL_SOLVES = 2;
 /** A solve counts toward locking provisional placement when problem.elo >= placementElo - PROVISIONAL_BAND_SLACK. */
 export const PROVISIONAL_BAND_SLACK = 200;
+/** Hidden practice-difficulty recalibration bounds (inclusive). Never affects visible Elo or placement floor. */
+export const RECALIBRATE_MIN = 100;
+export const RECALIBRATE_MAX = 3500;
 
 export type ProblemMode = "build" | "debug" | "extend";
 export type SkillState = "locked" | "unlocked" | "practiced" | "mastered";
@@ -593,6 +596,8 @@ export interface IpcCommands {
   cmd_get_skill_tree: { args: Record<string, never>; result: SkillNodeData[] };
   /** elo in PLACEMENT_MIN..PLACEMENT_MAX step 100. Only allowed while placementElo is null. */
   cmd_set_placement: { args: { elo: number }; result: UserRatingState };
+  /** Changes only hidden practice difficulty (clamped to RECALIBRATE_MIN..RECALIBRATE_MAX). Never changes visible Elo, placementElo, or the floor. */
+  cmd_recalibrate_difficulty: { args: { elo: number }; result: UserRatingState };
   cmd_sync_packs: { args: Record<string, never>; result: PackSyncStatus };
   /** line 1-based, column 0-based (jedi convention). */
   cmd_autocomplete_python: { args: { code: string; line: number; column: number }; result: CompletionItem[] };

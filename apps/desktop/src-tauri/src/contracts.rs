@@ -36,6 +36,9 @@ pub const PLACEMENT_MIN: i64 = 400;
 pub const PLACEMENT_MAX: i64 = 1900;
 pub const PROVISIONAL_SOLVES: i64 = 2;
 pub const PROVISIONAL_BAND_SLACK: i64 = 200;
+/// Hidden practice-difficulty recalibration bounds (mirrors RECALIBRATE_MIN/MAX in types.ts).
+pub const RECALIBRATE_MIN: i64 = 100;
+pub const RECALIBRATE_MAX: i64 = 3500;
 pub const TOP_WEIGHTS: [f64; 5] = [0.35, 0.25, 0.18, 0.12, 0.10];
 pub const EASY_BONUS: i64 = 50;
 pub const SKIP_BONUS: i64 = 50;

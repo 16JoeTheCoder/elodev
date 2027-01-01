@@ -16,6 +16,7 @@ pub fn run() {
             commands::cmd_next_problem,
             commands::cmd_get_skill_tree,
             commands::cmd_set_placement,
+            commands::cmd_recalibrate_difficulty,
             commands::cmd_sync_packs,
             commands::cmd_autocomplete_python,
             commands::cmd_get_profile,

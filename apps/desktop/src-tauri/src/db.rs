@@ -12,7 +12,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::contracts::{ClaimSolveItem, Grade, ProblemMode, SolvesByMode, UserPreferences, DRAFT_MAX_BYTES, ELO_FLOOR};
-use crate::elo_engine::{FsrsCard, RatedSolve};
+use crate::elo_engine::{FsrsCard, RatedSolve, HIDDEN_MAX, HIDDEN_MIN};
 
 pub const KEY_DEVICE_ID: &str = "device_id";
 pub const KEY_PLACEMENT_ELO: &str = "placement_elo";
@@ -299,6 +299,16 @@ impl Db {
             }
         }
         Ok(self.placement_elo()?.unwrap_or(ELO_FLOOR) as f64)
+    }
+
+    /// Sets only the hidden practice difficulty, clamped to the hidden Elo bounds.
+    /// Never touches visible solves, placement ELO, or the visible floor.
+    pub fn set_hidden_elo(&self, elo: f64) -> Result<(), String> {
+        if !elo.is_finite() {
+            return Err("Practice difficulty must be a finite number.".into());
+        }
+        let clamped = elo.clamp(HIDDEN_MIN, HIDDEN_MAX);
+        self.set_setting(KEY_HIDDEN_ELO, &clamped.to_string())
     }
 
     // ── attempts ──
@@ -645,6 +655,22 @@ pub mod tests {
         assert_eq!(db.hidden_elo().unwrap(), 1200.0);
         assert_eq!(db.get_setting(KEY_PLACEMENT_PENDING).unwrap().as_deref(), Some("1"));
         assert_eq!(db.device_id().unwrap(), db.device_id().unwrap());
+    }
+
+    #[test]
+    fn hidden_elo_recalibration_clamps_and_never_touches_placement() {
+        let db = Db::open_in_memory();
+        assert!(db.set_placement_once(1200).unwrap());
+        db.set_hidden_elo(700.0).unwrap();
+        assert_eq!(db.hidden_elo().unwrap(), 700.0);
+        assert_eq!(db.placement_elo().unwrap(), Some(1200));
+        db.set_hidden_elo(-5.0).unwrap();
+        assert_eq!(db.hidden_elo().unwrap(), HIDDEN_MIN);
+        db.set_hidden_elo(99_999.0).unwrap();
+        assert_eq!(db.hidden_elo().unwrap(), HIDDEN_MAX);
+        assert!(db.set_hidden_elo(f64::NAN).is_err());
+        assert!(db.set_hidden_elo(f64::INFINITY).is_err());
+        assert_eq!(db.placement_elo().unwrap(), Some(1200));
     }
 
     #[test]

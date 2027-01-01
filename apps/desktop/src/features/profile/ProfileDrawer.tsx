@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  PROVISIONAL_SOLVES,
   PUBLIC_ORIGIN,
   type ClaimProgressEvent,
   type ClaimResult,
@@ -37,6 +38,15 @@ const STAGE_TEXT: Record<ClaimProgressEvent["stage"], string> = {
 function solvesLabel(n: number): string {
   return `${n} solve${n === 1 ? "" : "s"}`;
 }
+
+/** Hidden practice levels offered by "Recalibrate practice difficulty". */
+const PRACTICE_LEVELS = [
+  { label: "New to it", elo: 400 },
+  { label: "I know the basics", elo: 800 },
+  { label: "I use it regularly", elo: 1200 },
+  { label: "Very well", elo: 1600 },
+  { label: "Advanced", elo: 1900 },
+] as const;
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -77,7 +87,12 @@ export interface ProfileDrawerProps {
 export function EloHeader(props: { rating: UserRatingState | null; unsyncedSolves: number; onOpenProfile: () => void }) {
   const { rating, unsyncedSolves, onOpenProfile } = props;
   const waiting = unsyncedSolves > 0 ? `${solvesLabel(unsyncedSolves)} ready to claim` : null;
-  const label = [rating ? `Elo ${rating.displayElo}, ${rating.title}` : "Unrated", waiting, "Open profile"].filter(Boolean).join(". ");
+  const provisionalNote = rating?.provisional
+    ? `Provisional: the ? settles after ${PROVISIONAL_SOLVES} solves near the chosen level`
+    : null;
+  const label = [rating ? `Elo ${rating.displayElo}, ${rating.title}` : "Unrated", provisionalNote, waiting, "Open profile"]
+    .filter(Boolean)
+    .join(". ");
   return (
     <button type="button" className="eh__chip" onClick={onOpenProfile} aria-label={label} title={label}>
       {rating ? rating.displayElo : "—"}
@@ -98,6 +113,20 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [recalOpen, setRecalOpen] = useState(false);
+  const [recalChoice, setRecalChoice] = useState<number | null>(null);
+  const [recalBusy, setRecalBusy] = useState(false);
+  const [recalError, setRecalError] = useState<string | null>(null);
+  const [recalDone, setRecalDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) return;
+    setRecalOpen(false);
+    setRecalChoice(null);
+    setRecalBusy(false);
+    setRecalError(null);
+    setRecalDone(null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -166,14 +195,22 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
       }
     };
 
-    // Capture phase on window: no key reaches the editor or global shortcuts behind the dialog.
+    // Capture phase on window: keys aimed outside the dialog never reach the editor or global
+    // shortcuts behind it. Keys inside the panel are left alone so inputs/widgets in the modal
+    // can run their own listeners; the panel's bubble listener still keeps them from the window.
     const onKeyCapture = (e: KeyboardEvent) => {
+      const target = e.target;
+      const inside = target instanceof Node && panel.contains(target);
       if (e.key === "Escape") return; // handled below so inner widgets may consume it first
       if (e.key === "Tab") {
         trapTab(e);
         return;
       }
-      e.stopImmediatePropagation();
+      if (!inside) e.stopImmediatePropagation();
+    };
+    const onPanelKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return; // window onKey closes unless an inner widget consumed it
+      e.stopPropagation();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
@@ -191,6 +228,7 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
 
     window.addEventListener("keydown", onKeyCapture, true);
     window.addEventListener("keydown", onKey);
+    panel.addEventListener("keydown", onPanelKey);
     document.addEventListener("focusin", onFocusIn, true);
 
     const focusInitial = () => {
@@ -205,6 +243,7 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKeyCapture, true);
       window.removeEventListener("keydown", onKey);
+      panel.removeEventListener("keydown", onPanelKey);
       document.removeEventListener("focusin", onFocusIn, true);
       for (const el of inerted) el.inert = false;
       const restore = previousFocus && previousFocus.isConnected && !previousFocus.closest("[inert]")
@@ -220,6 +259,27 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
   const handle = claim.phase === "done" ? claim.result.handle : profile?.claimedHandle ?? null;
   const handleUrl =
     claim.phase === "done" ? claim.result.profileUrl : handle ? `${PUBLIC_ORIGIN}/u/${encodeURIComponent(handle)}` : null;
+  const practiceLabel = recalChoice === null ? null : PRACTICE_LEVELS.find((l) => l.elo === recalChoice)?.label ?? null;
+
+  const applyRecalibration = async () => {
+    if (recalChoice === null) return;
+    setRecalBusy(true);
+    setRecalError(null);
+    setRecalDone(null);
+    try {
+      const updated = await invoke("cmd_recalibrate_difficulty", { elo: recalChoice });
+      setProfile((p) => (p ? { ...p, rating: updated } : p));
+      setRecalOpen(false);
+      setRecalChoice(null);
+      setRecalDone(
+        "Practice difficulty updated — future problems will match this level. Visible Elo and placement floor are unchanged.",
+      );
+    } catch (err) {
+      setRecalError(`Couldn't recalibrate practice difficulty: ${errorMessage(err)}`);
+    } finally {
+      setRecalBusy(false);
+    }
+  };
 
   return (
     <>
@@ -266,8 +326,10 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
                 </div>
                 <p>
                   {rating.title}
-                  {rating.provisional && rating.provisionalSolvesLeft > 0
-                    ? ` · ${solvesLabel(rating.provisionalSolvesLeft)} near your level to settle it`
+                  {rating.provisional
+                    ? ` · provisional: the ? settles after ${PROVISIONAL_SOLVES} solves near the chosen level${
+                        rating.provisionalSolvesLeft > 0 ? ` (${solvesLabel(rating.provisionalSolvesLeft)} left)` : ""
+                      }`
                     : ` · peak ${rating.peakElo}`}
                 </p>
               </section>
@@ -286,6 +348,101 @@ export default function ProfileDrawer(props: ProfileDrawerProps) {
                   <dd>{profile.masteredSkills}</dd>
                 </div>
               </dl>
+
+              <section className="pd__practice" aria-labelledby={`${titleId}-practice`}>
+                <h3 id={`${titleId}-practice`} className="pd__section-title">
+                  Practice difficulty
+                </h3>
+                <p className="pd__practice-note">
+                  Recalibrating changes the hidden difficulty used to pick future problems. It never changes your visible
+                  Elo or your placement floor.
+                </p>
+                {!recalOpen ? (
+                  <button
+                    type="button"
+                    className="pd__claim-btn"
+                    aria-expanded={false}
+                    onClick={() => {
+                      setRecalOpen(true);
+                      setRecalError(null);
+                      setRecalDone(null);
+                    }}
+                  >
+                    Recalibrate practice difficulty
+                  </button>
+                ) : (
+                  <div className="pd__recal">
+                    <div className="pd__recal-levels" role="group" aria-label="Practice difficulty">
+                      {PRACTICE_LEVELS.map(({ label, elo }) => (
+                        <button
+                          key={elo}
+                          type="button"
+                          className={`pd__recal-opt${recalChoice === elo ? " pd__recal-opt--selected" : ""}`}
+                          aria-pressed={recalChoice === elo}
+                          disabled={recalBusy}
+                          onClick={() => {
+                            setRecalChoice(elo);
+                            setRecalError(null);
+                            setRecalDone(null);
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {recalChoice !== null && (
+                      <div className="pd__recal-confirm" role="group" aria-label="Confirm practice difficulty">
+                        <span>
+                          New practice level: <b>{practiceLabel}</b> (Elo {recalChoice}). Visible Elo and placement floor
+                          stay unchanged.
+                        </span>
+                        <div className="pd__recal-actions">
+                          <button
+                            type="button"
+                            className="pd__claim-btn"
+                            disabled={recalBusy}
+                            onClick={() => void applyRecalibration()}
+                          >
+                            {recalBusy ? "Saving…" : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            className="pd__recal-cancel"
+                            disabled={recalBusy}
+                            onClick={() => setRecalChoice(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <div className="pd__recal-actions">
+                      <button
+                        type="button"
+                        className="pd__recal-cancel"
+                        disabled={recalBusy}
+                        onClick={() => {
+                          setRecalOpen(false);
+                          setRecalChoice(null);
+                          setRecalError(null);
+                        }}
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {recalError && (
+                  <span className="pd__stage pd__stage--error" role="alert">
+                    {recalError}
+                  </span>
+                )}
+                {recalDone && (
+                  <span className="pd__stage pd__stage--done" role="status">
+                    {recalDone}
+                  </span>
+                )}
+              </section>
 
               <section className="pd__claim" aria-labelledby={`${titleId}-public`}>
                 <h3 id={`${titleId}-public`} className="pd__section-title">
