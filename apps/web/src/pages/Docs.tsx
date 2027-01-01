@@ -83,7 +83,7 @@ export default function Docs() {
           <p>Your rating comes from your best solves, so it can rise but never fall. Failing or giving up costs nothing.</p>
           <ul>
             <li>You start at the level you choose on first run, or at 400 if you skip that step. This is your floor.</li>
-            <li>A solve is worth the problem’s rating, plus {EASY_BONUS} if you grade it easy, plus {SKIP_BONUS} if it was a skip-ahead attempt.</li>
+            <li>A solve is worth the problem’s rating, plus {EASY_BONUS} only if you explicitly choose “That was easy”, plus {SKIP_BONUS} if it was a skip-ahead attempt. Next (and Ctrl+Enter) records a normal pass with no bonus.</li>
             <li>Each problem counts once, at its best value.</li>
             <li>Your five best solves are combined with weights of {weights}. Missing slots are filled with your floor.</li>
             <li>A <code>?</code> after the number means the rating is provisional. It goes away after {PROVISIONAL_SOLVES} different problems rated no more than {PROVISIONAL_BAND_SLACK} points below your starting level.</li>

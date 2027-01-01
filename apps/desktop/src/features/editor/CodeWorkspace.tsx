@@ -20,6 +20,7 @@ import { applyEditorPrefs, applyEditorTheme, createEditorExtensions, programmati
 import { checkFimStatus, DEFAULT_FIM_CONFIG, dismissFimGhost, type FimStatus } from "./fimClient";
 import RunPanel, { summarize } from "./RunPanel";
 import ActionBar, { type MenuItem } from "./ActionBar";
+import { DEFAULT_PASS_GRADE, EASY_PASS_GRADE, type PassGrade } from "./passGrades";
 import ReferenceDiffModal from "./ReferenceDiffModal";
 
 export interface CodeWorkspaceProps {
@@ -425,19 +426,19 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
   );
 
   const solved = passed || nextPending;
-  const goNext = (grade: "easy" | "hard") => void (nextPending ? fetchNext() : submit(grade));
+  const goNext = (grade: PassGrade) => void (nextPending ? fetchNext() : submit(grade));
   const toggleHints = useCallback(() => {
     // Asking for a hint shows one; there is no second click to reveal it.
     setHintsShown((n) => Math.max(1, n));
     setHintsOpen((o) => !o);
   }, []);
 
-  /** Ctrl+Enter: Run, and Next once the code on screen is the code that passed. */
+  /** Ctrl+Enter: Run, and Next (no easy bonus) once the code on screen is the code that passed. */
   runRef.current = () => {
     if (reference !== null) return;
     const unchanged = passedCodeRef.current !== null && viewRef.current?.state.doc.toString() === passedCodeRef.current;
     if (!nextPending && !(passed && unchanged)) void run();
-    else if (performance.now() - passedAtRef.current > NEXT_GUARD_MS) goNext("easy");
+    else if (performance.now() - passedAtRef.current > NEXT_GUARD_MS) goNext(DEFAULT_PASS_GRADE);
   };
 
   const onCompare = useCallback(async () => {
@@ -724,8 +725,8 @@ export default function CodeWorkspace(props: CodeWorkspaceProps) {
               onMenuOpen={onMenuOpen}
               onSkip={canSkip && stuck ? () => void submit("fail") : null}
               onRun={() => void run()}
-              onNext={() => goNext("easy")}
-              onHard={() => goNext("hard")}
+              onNext={() => goNext(DEFAULT_PASS_GRADE)}
+              onEasy={() => goNext(EASY_PASS_GRADE)}
               onCompare={() => void onCompare()}
             />
           </section>

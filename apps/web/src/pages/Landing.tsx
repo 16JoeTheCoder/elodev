@@ -102,8 +102,8 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
 
 const CODE_STEPS = [
   { key: "Ctrl + Enter", status: "42ms PASS", detail: "12 / 12 local pytest assertions passed" },
-  { key: "Alt + 1", status: "+35 Easy", detail: "Monotonic Elo updated · next problem staged" },
-  { key: "Alt + 2", status: "FSRS Queued", detail: "Hard pass logged · review interval tightened" },
+  { key: "Alt + 1", status: "Next · Hard", detail: "No easy bonus · Monotonic Elo updated · next problem staged" },
+  { key: "Alt + 2", status: "+50 Easy", detail: "Explicit easy pass · FSRS queued · review interval tightened" },
 ] as const;
 
 const PIPELINE_STAGES = [

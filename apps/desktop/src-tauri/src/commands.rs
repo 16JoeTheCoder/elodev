@@ -560,6 +560,28 @@ mod tests {
     }
 
     #[test]
+    fn default_hard_pass_gets_no_easy_bonus_and_explicit_easy_adds_fifty() {
+        let hard = state();
+        pass(&hard, "elo_001", "same");
+        let hard_rating = hard.submit_rating("elo_001", "same".into(), Grade::Hard, false, 5, false).unwrap();
+        let hard_card = hard.db.fsrs_card("elo_001").unwrap().unwrap();
+        assert!((hard_card.stability - elo_engine::FSRS_W[1]).abs() < 1e-12);
+        assert_eq!(hard_card.reps, 1);
+
+        let easy = state();
+        pass(&easy, "elo_001", "same");
+        let easy_rating = easy.submit_rating("elo_001", "same".into(), Grade::Easy, false, 5, false).unwrap();
+        let easy_card = easy.db.fsrs_card("elo_001").unwrap().unwrap();
+        assert!((easy_card.stability - elo_engine::FSRS_W[2]).abs() < 1e-12);
+        assert!(easy_card.stability > hard_card.stability);
+        assert!(easy_rating.elo > hard_rating.elo);
+
+        let before = easy_rating.elo;
+        let failed = easy.submit_rating("elo_001", "other".into(), Grade::Fail, false, 5, false).unwrap();
+        assert_eq!(failed.elo, before);
+    }
+
+    #[test]
     fn runs_from_another_pack_version_are_no_proof_and_the_log_is_bounded() {
         let s = state();
         let version = s.packs.current().version().to_string();

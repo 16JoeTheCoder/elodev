@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { passShortcutAction } from "./passGrades";
 
 export interface MenuItem {
   label: string;
@@ -96,13 +97,15 @@ export default function ActionBar(props: {
   /** Null unless skipping should be offered in the open. */
   onSkip: (() => void) | null;
   onRun: () => void;
+  /** Next / Ctrl+Enter: ordinary pass, no easy bonus. */
   onNext: () => void;
-  onHard: () => void;
+  /** "That was easy": explicit +50 Elo pass. */
+  onEasy: () => void;
   onCompare: () => void;
 }) {
-  const { status, tone, solved, running, busy, suspended, menu, onMenuOpen, onSkip, onRun, onNext, onHard, onCompare } = props;
-  const handlersRef = useRef({ onNext, onHard, onCompare });
-  handlersRef.current = { onNext, onHard, onCompare };
+  const { status, tone, solved, running, busy, suspended, menu, onMenuOpen, onSkip, onRun, onNext, onEasy, onCompare } = props;
+  const handlersRef = useRef({ onNext, onEasy, onCompare });
+  handlersRef.current = { onNext, onEasy, onCompare };
 
   useEffect(() => {
     if (!solved || busy || suspended) return;
@@ -111,11 +114,12 @@ export default function ActionBar(props: {
       if (document.querySelector('[aria-modal="true"]')) return;
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
       const digit = /^(?:Digit|Numpad)([123])$/.exec(e.code)?.[1];
-      if (!digit) return;
+      const action = digit ? passShortcutAction(digit) : null;
+      if (!action) return;
       e.preventDefault();
       e.stopPropagation();
-      if (digit === "1") handlersRef.current.onNext();
-      else if (digit === "2") handlersRef.current.onHard();
+      if (action === "next") handlersRef.current.onNext();
+      else if (action === "easy") handlersRef.current.onEasy();
       else handlersRef.current.onCompare();
     };
     window.addEventListener("keydown", onKey, true);
@@ -133,10 +137,10 @@ export default function ActionBar(props: {
           <button type="button" className="ab__quiet" disabled={busy} onClick={onCompare} aria-keyshortcuts="Alt+3" title="See the reference solution next to yours (Alt+3)">
             Compare
           </button>
-          <button type="button" className="ab__quiet" disabled={busy} onClick={onHard} aria-keyshortcuts="Alt+2" title="Move on, and see this problem again sooner (Alt+2)">
-            That was hard
+          <button type="button" className="ab__quiet" disabled={busy} onClick={onEasy} aria-keyshortcuts="Alt+2" title="Move on with the +50 easy bonus (Alt+2)">
+            That was easy
           </button>
-          <button type="button" className="ab__main" disabled={busy} onClick={onNext} aria-keyshortcuts="Control+Enter Alt+1" title="Ctrl+Enter">
+          <button type="button" className="ab__main" disabled={busy} onClick={onNext} aria-keyshortcuts="Control+Enter Alt+1" title="Move on with no bonus (Ctrl+Enter or Alt+1)">
             Next
           </button>
         </>

@@ -663,6 +663,9 @@ mod tests {
         assert_eq!(r.placement_elo, None);
         assert_eq!(credit_for(&s("x", 700, Grade::Hard, true)), 750);
         assert_eq!(credit_for(&s("x", 700, Grade::Easy, true)), 800);
+        // An ordinary pass earns no easy bonus; only an explicit Easy adds 50.
+        assert_eq!(credit_for(&s("x", 700, Grade::Hard, false)), 700);
+        assert_eq!(credit_for(&s("x", 700, Grade::Easy, false)), 750);
     }
 
     #[test]
@@ -929,6 +932,11 @@ mod tests {
         assert!(c3.difficulty > c2.difficulty);
         assert_eq!(FsrsRating::from(Grade::Hard), FsrsRating::Hard);
         assert_eq!(FsrsRating::from(Grade::Easy), FsrsRating::Good);
+        let hard_pass = fsrs_review(None, "p", FsrsRating::Hard, now);
+        assert!((hard_pass.stability - FSRS_W[1]).abs() < 1e-12);
+        assert_eq!(fsrs_interval_days(hard_pass.stability), 1.0);
+        assert!(hard_pass.stability < c.stability);
+        assert_eq!(hard_pass.due, now + Duration::days(1));
         assert!((fsrs_retrievability(c.stability, c.stability) - 0.9).abs() < 1e-9);
     }
 
