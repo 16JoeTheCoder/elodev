@@ -79,11 +79,12 @@ function SkillNodeComponent({ id, data }: NodeProps<SkillFlowNode>) {
   const ctx = useContext(SkillTreeInteractionContext);
   const interactive = !ctx.readOnly;
   const open = interactive && ctx.openId === id;
-  const grindRef = useRef<HTMLButtonElement>(null);
+  const locked = skill.state === "locked";
+  const firstActionRef = useRef<HTMLButtonElement>(null);
   const downAt = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (open && ctx.openedByKeyboard) grindRef.current?.focus();
+    if (open && ctx.openedByKeyboard) firstActionRef.current?.focus();
   }, [open, ctx.openedByKeyboard]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -169,18 +170,23 @@ function SkillNodeComponent({ id, data }: NodeProps<SkillFlowNode>) {
             onKeyDown={onStripKeyDown}
             onMouseDown={(e) => e.stopPropagation()}
           >
+            {/* Locked skills hide Grind Skill: a passed skill-skip is the only bypass
+                that unlocks the branch, and the backend rejects locked grind requests. */}
+            {!locked && (
+              <button
+                ref={firstActionRef}
+                type="button"
+                className="sk-launch__btn sk-launch__btn--grind"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  ctx.launch(id, "grind");
+                }}
+              >
+                Grind Skill
+              </button>
+            )}
             <button
-              ref={grindRef}
-              type="button"
-              className="sk-launch__btn sk-launch__btn--grind"
-              onClick={(e) => {
-                e.stopPropagation();
-                ctx.launch(id, "grind");
-              }}
-            >
-              Grind Skill
-            </button>
-            <button
+              ref={locked ? firstActionRef : undefined}
               type="button"
               className="sk-launch__btn sk-launch__btn--skip"
               onClick={(e) => {

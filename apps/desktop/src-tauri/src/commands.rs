@@ -639,6 +639,48 @@ mod tests {
     }
 
     #[test]
+    fn locked_skills_reject_grind_but_skip_unlocks_the_branch() {
+        let s = state();
+        assert_eq!(s.set_placement(800).unwrap().display_elo, "800?");
+        // Spend the pending placement pick so later requests are plain next-problem calls.
+        let first = s.next_problem(None, false).unwrap();
+        assert_eq!(first.reason, NextProblemReason::Placement);
+
+        // Regex Matching is locked (min_elo 1231 > 800); Arithmetic is locked with
+        // min_elo 400 <= 800 and must be rejected all the same.
+        for id in ["regex-matching", "arithmetic-math"] {
+            let err = match s.next_problem(Some(id.into()), false) {
+                Ok(p) => panic!("locked grind of {id} was served: {}", p.problem.id),
+                Err(e) => e,
+            };
+            assert!(err.to_lowercase().contains("locked"), "{id}: {err}");
+        }
+        let pack = s.packs.current();
+        let state_of = |id: &str| s.skill_nodes(&pack).unwrap().into_iter().find(|n| n.id == id).unwrap().state;
+        assert_eq!(state_of("regex-groups"), SkillState::Locked);
+
+        // A served unlocked skill can be ground directly.
+        let grind = s.next_problem(Some("variables-types".into()), false).unwrap();
+        assert_eq!(grind.reason, NextProblemReason::SkillGrind);
+        assert!(!grind.skip_attempt);
+        assert_eq!(grind.skill_id.as_deref(), Some("variables-types"));
+
+        // Locked skip is allowed.
+        let skip = s.next_problem(Some("regex-matching".into()), true).unwrap();
+        assert!(skip.skip_attempt);
+        assert_eq!(skip.skill_id.as_deref(), Some("regex-matching"));
+        assert!(skip.problem.skills.iter().any(|k| k == "regex-matching"));
+
+        // Passing the skip practices target + ancestors and unlocks the child.
+        pass(&s, &skip.problem.id, "regex-skip");
+        s.submit_rating(&skip.problem.id, "regex-skip".into(), Grade::Hard, true, 1, false).unwrap();
+        for id in ["regex-matching", "string-methods", "variables-types"] {
+            assert!(matches!(state_of(id), SkillState::Practiced | SkillState::Mastered), "{id}");
+        }
+        assert_eq!(state_of("regex-groups"), SkillState::Unlocked);
+    }
+
+    #[test]
     fn served_problems_never_expose_the_reference_solution() {
         let wire = serde_json::to_value(state().next_problem(None, false).unwrap()).unwrap();
         assert!(wire["problem"].get("referenceSolution").is_none());
