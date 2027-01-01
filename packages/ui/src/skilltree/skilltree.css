@@ -55,6 +55,7 @@
   text-align: left;
   cursor: default;
   outline: none;
+  pointer-events: all;
   transition: box-shadow var(--dur-med) var(--ease-out), border-color var(--dur-med) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .sk-node--interactive { cursor: pointer; }

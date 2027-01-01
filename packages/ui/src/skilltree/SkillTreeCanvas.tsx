@@ -149,7 +149,7 @@ function SkillTreeInner({ nodes, readOnly, onSelectSkill, height, className, the
       className={["sk-canvas", className].filter(Boolean).join(" ")}
       style={{ height: height ?? 560 }}
       role="region"
-      aria-label={`Skill tree: ${mastered} of ${count} skills mastered${readOnly ? "" : ". Select an unlocked skill to grind it, or attempt a skill-skip on a locked skill."}`}
+      aria-label={`Skill tree: ${mastered} of ${count} skills mastered${readOnly ? "" : ". Select an unlocked skill to grind it, or select any skill to attempt a skill-skip."}`}
     >
       <SkillTreeInteractionContext.Provider value={interaction}>
         <ReactFlow

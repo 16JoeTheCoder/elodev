@@ -23,7 +23,7 @@ export function humanizeTestName(name: string): string {
   const withoutPrefix = /^test_/i.test(base) ? base.replace(/^test_/i, "") : base;
   const words = withoutPrefix.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
   const readableBase = words ? words.charAt(0).toUpperCase() + words.slice(1) : base.trim();
-  if (!readableBase) return leaf;
+  if (!readableBase) return leaf || raw;
   return param ? `${readableBase} ${param}` : readableBase;
 }
 
